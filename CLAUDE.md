@@ -40,7 +40,8 @@ Run `pnpm build` before the visual and end-to-end tests. See `docs/architecture.
 
 - `renderer/src/design/` is generated. Never edit it; change the prototype and run `pnpm design:sync`.
 - Keep the prototype's DOM structure and class names. Extra CSS goes in `styles/app.css` and only covers what a window or a real file needs.
-- `hooks/useFitMedia.ts` is the prototype's layout pass; change it only when the prototype's changes.
+- `hooks/useFitMedia.ts` started as the prototype's layout pass; it also sizes the waiting card and leaves room for the video controls.
+- A panel inside anything with `backdrop-filter` cannot blur its own backdrop. Menus and calendars that open over a dialog are rendered outside it (`usePopover` with `floating`). Judge glass by a screenshot: the computed style does not show whether the blur works.
 - `pnpm test:visual` must pass. Intentional wording differences are listed in `removeDemoWording` in `tests/visual/compare.mjs`; do not raise the limits to hide a difference.
 
 ## Safety rules (never relax)
