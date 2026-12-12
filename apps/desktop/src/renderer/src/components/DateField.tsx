@@ -1,5 +1,6 @@
 import { formatDate } from '@sorta/core';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { usePopover } from '../hooks/usePopover';
 import { Icon } from './Icon';
 
@@ -46,7 +47,10 @@ interface Props {
 
 /** A glass calendar, in place of the system date picker. */
 export function DateField({ label, value, onChange }: Props) {
-  const { open, setOpen, close, root, button, panel, onKeyDown } = usePopover({ scrolls: false });
+  const { open, setOpen, close, host, root, button, panel, onKeyDown } = usePopover({
+    scrolls: false,
+    floating: true,
+  });
   /** The day the keyboard is on; its month is the one shown. */
   const [focus, setFocus] = useState(() => (value ? parse(value) : new Date()));
 
@@ -97,6 +101,50 @@ export function DateField({ label, value, onChange }: Props) {
     </button>
   );
 
+  const calendar = (
+    <div ref={panel} className="calendar popup" role="dialog" aria-label={label}>
+      <div className="calendar-head">
+        {arrows.slice(0, 2).map(arrow)}
+        <b aria-live="polite">
+          {MONTHS[focus.getMonth()]} {focus.getFullYear()}
+        </b>
+        {arrows.slice(2).map(arrow)}
+      </div>
+      <div className="calendar-grid">
+        {WEEKDAYS.map((day) => (
+          <span key={day}>{day}</span>
+        ))}
+        {days.map((date) => {
+          const day = iso(date);
+          return (
+            <button
+              key={day}
+              type="button"
+              data-day={day}
+              data-start={day === iso(focus) || undefined}
+              tabIndex={day === iso(focus) ? 0 : -1}
+              className={date.getMonth() === focus.getMonth() ? '' : 'other'}
+              aria-current={day === today ? 'date' : undefined}
+              aria-pressed={day === value}
+              aria-label={formatDate(date.getTime())}
+              onClick={() => choose(day)}
+            >
+              {date.getDate()}
+            </button>
+          );
+        })}
+      </div>
+      <div className="calendar-foot">
+        <button type="button" className="linkbtn" onClick={() => choose('')}>
+          Clear
+        </button>
+        <button type="button" className="linkbtn" onClick={() => choose(today)}>
+          Today
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="field datefield" ref={root} onKeyDown={keys}>
       <button
@@ -111,47 +159,7 @@ export function DateField({ label, value, onChange }: Props) {
         <span>{value ? formatDate(parse(value).getTime()) : 'Any date'}</span>
         <Icon name="calendar" />
       </button>
-      <div ref={panel} className="calendar" role="dialog" aria-label={label} hidden={!open}>
-        <div className="calendar-head">
-          {arrows.slice(0, 2).map(arrow)}
-          <b aria-live="polite">
-            {MONTHS[focus.getMonth()]} {focus.getFullYear()}
-          </b>
-          {arrows.slice(2).map(arrow)}
-        </div>
-        <div className="calendar-grid">
-          {WEEKDAYS.map((day) => (
-            <span key={day}>{day}</span>
-          ))}
-          {days.map((date) => {
-            const day = iso(date);
-            return (
-              <button
-                key={day}
-                type="button"
-                data-day={day}
-                data-start={day === iso(focus) || undefined}
-                tabIndex={day === iso(focus) ? 0 : -1}
-                className={date.getMonth() === focus.getMonth() ? '' : 'other'}
-                aria-current={day === today ? 'date' : undefined}
-                aria-pressed={day === value}
-                aria-label={formatDate(date.getTime())}
-                onClick={() => choose(day)}
-              >
-                {date.getDate()}
-              </button>
-            );
-          })}
-        </div>
-        <div className="calendar-foot">
-          <button type="button" className="linkbtn" onClick={() => choose('')}>
-            Clear
-          </button>
-          <button type="button" className="linkbtn" onClick={() => choose(today)}>
-            Today
-          </button>
-        </div>
-      </div>
+      {host && createPortal(calendar, host)}
     </div>
   );
 }

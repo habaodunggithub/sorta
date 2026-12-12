@@ -34,12 +34,12 @@ export function FiltersDialog({ filters, onApply, onReset, onClose }: Props) {
   const [draft, setDraft] = useState(filters);
   const [minSize, setMinSize] = useState(String(filters.minSize));
   return (
-    // Its menu and calendar may reach past the edge of the dialog.
-    <Modal heading="Sort & filters" className="filters-modal" onClose={onClose}>
+    <Modal heading="Sort & filters" onClose={onClose}>
       <div className="control-label">
         Sort order
         <div className="field">
           <GlassSelect
+            floating
             label="Sort order"
             value={draft.sort}
             options={SORTS}
