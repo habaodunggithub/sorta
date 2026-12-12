@@ -104,7 +104,7 @@ export function App() {
     app.current?.querySelectorAll<HTMLVideoElement>('.shell video').forEach((v) => v.pause());
   }, [dialogOpen]);
   useEffect(() => window.sorta.onRemovalProgress((done, total) => setRemoval({ done, total })), []);
-  useEffect(() => device?.setDark(dark), [device, dark]);
+  useEffect(() => (device ?? window.sorta).setDark?.(dark), [device, dark]);
 
   // A folder that was removed is no longer a valid selection.
   const folder = folders.find((f) => f.id === folderId);
