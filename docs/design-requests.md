@@ -11,7 +11,7 @@ Design 4.4 đã bổ sung hầu hết các màn hình trong danh sách trước 
 
 Các thay đổi này nằm trong `apps/desktop/src/renderer/src/styles/owner.css`; nên cập nhật file design cho khớp.
 
-- Dưới thẻ quẹt là hai gờ đều nhau, không còn lớp lộ xuyên qua kính.
+- Dưới thẻ quẹt không còn hai lớp thẻ xếp chồng.
 - Điều khiển video nằm dưới khung hình: phát/tạm dừng, lùi/tới 5 giây, thanh thời gian, tắt tiếng. Không còn nút ▶ đè trên video.
 - Nút thư mục và "Sort & filters" có thêm khoảng đệm, mũi tên canh phải; "Sort & filters" dùng icon thanh trượt.
 - Hàng nút Remove, Undo, Keep đứng yên ở dưới, cùng một bề rộng cho mọi thẻ.
