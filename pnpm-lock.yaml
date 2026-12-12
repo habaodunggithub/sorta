@@ -87,6 +87,24 @@ importers:
         specifier: ^8.4.2
         version: 8.4.2(@types/node@22.20.8)(jiti@2.7.0)(yaml@2.9.1)
 
+  apps/mobile:
+    devDependencies:
+      '@sorta/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@sorta/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@vitejs/plugin-react':
+        specifier: ^6.3.1
+        version: 6.3.1(vite@8.4.2(@types/node@22.20.8)(jiti@2.7.0)(yaml@2.9.1))
+      mammoth:
+        specifier: ^1.13.1
+        version: 1.13.1
+      vite:
+        specifier: ^8.4.2
+        version: 8.4.2(@types/node@22.20.8)(jiti@2.7.0)(yaml@2.9.1)
+
   packages/core: {}
 
   packages/ui:

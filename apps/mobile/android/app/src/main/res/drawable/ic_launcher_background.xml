@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Meadow sky and grass, deep enough for the pale glass mark to stand out. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="270"
+        android:startColor="#4f8294"
+        android:centerColor="#6f9c8a"
+        android:endColor="#668a47" />
+</shape>

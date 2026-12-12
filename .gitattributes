@@ -6,3 +6,5 @@
 *.ico binary
 *.heic binary
 *.webp binary
+*.jar binary
+*.bat text eol=crlf
