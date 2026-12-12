@@ -1,37 +1,82 @@
-import { lstat, opendir } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { opendir } from 'node:fs/promises';
+import { join, relative, sep } from 'node:path';
 import { isHidden } from '@sorta/core';
 import type { ScannedFile } from './db';
 import { identityOf } from './fs';
+import { TreeTally, walk } from './walk';
 
-/**
- * Walks a folder. Skips hidden entries, symbolic links, special files and other
- * file systems mounted inside it. Unreadable directories are passed over.
- */
-export async function* scanFolder(root: string): AsyncGenerator<ScannedFile> {
-  const device = (await lstat(root, { bigint: true })).dev;
+export interface ScanOptions {
+  signal?: AbortSignal;
+  onFile?: () => void;
+}
+
+/** How many files a scan will visit, for its progress bar. */
+export async function countFiles(root: string, signal?: AbortSignal): Promise<number> {
+  let count = 0;
   const pending = [root];
   for (let dir = pending.pop(); dir; dir = pending.pop()) {
     try {
       for await (const entry of await opendir(dir)) {
-        if (isHidden(entry.name) || !(entry.isFile() || entry.isDirectory())) continue;
-        const path = join(dir, entry.name);
-        const stats = await lstat(path, { bigint: true }).catch(() => null);
-        if (!stats || stats.dev !== device) continue;
-        if (stats.isDirectory()) pending.push(path);
-        else if (stats.isFile()) {
-          yield {
-            ...identityOf(stats),
-            path,
-            relativePath: relative(root, path),
-            name: entry.name,
-            modifiedMs: Number(stats.mtimeMs),
-          };
-        }
+        signal?.throwIfAborted();
+        if (isHidden(entry.name)) continue;
+        if (entry.isDirectory()) pending.push(join(dir, entry.name));
+        else if (entry.isFile()) count += 1;
       }
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (dir === root || !['EACCES', 'EPERM', 'ENOENT'].includes(code ?? '')) throw error;
+      if (signal?.aborted) throw error;
+      // The scan itself reports what cannot be read.
     }
   }
+  return count;
+}
+
+/**
+ * Lists every visible file in a folder, plus its direct subfolders as entries of
+ * their own. A subfolder is only offered when all of it could be accounted for.
+ */
+export async function scanFolder(root: string, options: ScanOptions = {}): Promise<ScannedFile[]> {
+  const found: ScannedFile[] = [];
+  const subfolders = new Map<string, TreeTally>();
+  const topOf = (path: string) => join(root, relative(root, path).split(sep)[0]!);
+
+  await walk(
+    root,
+    {
+      visit: (path, name, stats) => {
+        const top = topOf(path);
+        if (stats.isDirectory()) {
+          if (path === top) subfolders.set(path, new TreeTally(path, stats));
+          else subfolders.get(top)?.add(path, stats);
+          return;
+        }
+        subfolders.get(top)?.add(path, stats);
+        found.push({
+          ...identityOf(stats),
+          path,
+          relativePath: relative(root, path),
+          name,
+          modifiedMs: Number(stats.mtimeMs),
+          tree: null,
+        });
+        options.onFile?.();
+      },
+      skip: (path) => subfolders.get(topOf(path))?.spoil(),
+    },
+    options.signal,
+  );
+
+  for (const [path, tally] of subfolders) {
+    const summary = tally.summary();
+    if (!summary) continue;
+    const name = relative(root, path);
+    found.push({
+      ...summary.identity,
+      path,
+      relativePath: name,
+      name,
+      modifiedMs: summary.modifiedMs,
+      tree: summary.tree,
+    });
+  }
+  return found;
 }

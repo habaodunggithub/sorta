@@ -6,8 +6,10 @@ import { applyBatch, createBatch, emptySession, undo } from '@sorta/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { exactDuplicates, readText } from '../src/main/content';
 import { Store } from '../src/main/db';
+import { listFolder, listZip } from '../src/main/inspect';
 import { Library } from '../src/main/library';
-import { reconcileOperations, removeToTrash } from '../src/main/removal';
+import { isRunnable } from '../src/main/open';
+import { preflight, reconcileOperations, removeToTrash } from '../src/main/removal';
 
 let base: string;
 let root: string;
@@ -25,6 +27,9 @@ const put = async (relative: string, content: string) => {
 const trash = (path: string) => rename(path, join(bin, basename(path)));
 
 const idOf = (name: string) => store.items().find((i) => i.name === name)!.id;
+
+const statuses = async (run: ReturnType<typeof removeToTrash>) =>
+  (await run).map((result) => result.status);
 
 const decide = (name: string, decision: 'keep' | 'remove') =>
   store.commit(createBatch(store.session(), [[idOf(name), decision]]));
@@ -63,7 +68,36 @@ describe('scanning', () => {
         .items()
         .map((i) => i.relativePath)
         .sort(),
-    ).toEqual(['a.txt', 'sub/b.txt']);
+    ).toEqual(['a.txt', 'sub', 'sub/b.txt']);
+  });
+
+  it('offers a subfolder only when everything in it is accounted for', async () => {
+    await put('plain/a.txt', 'aa');
+    await put('plain/deeper/b.txt', 'bbb');
+    await put('project/.git/config', 'x');
+    await put('project/main.ts', 'x');
+    await put('deep-secret/more/.env', 'x');
+    await mkdir(join(root, 'linked'));
+    await symlink(base, join(root, 'linked', 'out'));
+    await library.addFolder(root);
+    const folders = library.snapshot().items.filter((i) => i.kind === 'folder');
+    expect(folders).toMatchObject([{ name: 'plain', size: 5, ext: '' }]);
+  });
+
+  it('forgets a removed folder without touching its files', async () => {
+    await put('a.txt', 'a');
+    const added = await library.addFolder(root);
+    decide('a.txt', 'remove');
+    const snapshot = library.removeFolder((added as { folderId: string }).folderId);
+    expect(snapshot).toMatchObject({ folders: [], items: [], session: { decisions: {} } });
+    expect(existsSync(join(root, 'a.txt'))).toBe(true);
+  });
+
+  it('can be cancelled, leaving nothing half added', async () => {
+    await put('a.txt', 'a');
+    const cancelling: Library = new Library(store, () => cancelling.cancel());
+    expect(await cancelling.addFolder(root)).toEqual({ status: 'cancelled' });
+    expect(store.folders()).toHaveLength(0);
   });
 
   it('rejects overlapping and protected folders', async () => {
@@ -128,8 +162,8 @@ describe('removal', () => {
   it('trashes only files marked Remove', async () => {
     decide('old.txt', 'remove');
     decide('keep.txt', 'keep');
-    const counts = await removeToTrash(store, [idOf('old.txt'), idOf('keep.txt')], trash);
-    expect(counts).toEqual({ trashed: 1, failed: 0, changed: 0 });
+    const results = await removeToTrash(store, [idOf('old.txt'), idOf('keep.txt')], trash);
+    expect(results).toMatchObject([{ name: 'old.txt', status: 'success' }]);
     expect(existsSync(join(root, 'old.txt'))).toBe(false);
     expect(existsSync(join(root, 'keep.txt'))).toBe(true);
     expect(store.session().history).toHaveLength(0);
@@ -138,8 +172,7 @@ describe('removal', () => {
   it('leaves a file edited after review alone and drops its decision', async () => {
     decide('old.txt', 'remove');
     await writeFile(join(root, 'old.txt'), 'new and important');
-    const counts = await removeToTrash(store, [idOf('old.txt')], trash);
-    expect(counts).toMatchObject({ trashed: 0, changed: 1 });
+    expect(await statuses(removeToTrash(store, [idOf('old.txt')], trash))).toEqual(['changed']);
     expect(existsSync(join(root, 'old.txt'))).toBe(true);
     expect(store.session().decisions).toEqual({});
   });
@@ -149,19 +182,16 @@ describe('removal', () => {
     const outside = join(base, 'outside');
     await rename(join(root, 'sub'), outside);
     await symlink(outside, join(root, 'sub'));
-    const counts = await removeToTrash(store, [idOf('nested.txt')], trash);
-    expect(counts).toMatchObject({ trashed: 0, failed: 1 });
+    expect(await statuses(removeToTrash(store, [idOf('nested.txt')], trash))).toEqual(['failed']);
     expect(existsSync(join(outside, 'nested.txt'))).toBe(true);
   });
 
   it('never reports success that did not happen', async () => {
     decide('old.txt', 'remove');
-    const refused = await removeToTrash(store, [idOf('old.txt')], () =>
-      Promise.reject(new Error('denied')),
-    );
-    const ignored = await removeToTrash(store, [idOf('old.txt')], () => Promise.resolve());
-    expect(refused).toMatchObject({ trashed: 0, failed: 1 });
-    expect(ignored).toMatchObject({ trashed: 0, failed: 1 });
+    const refused = () => Promise.reject(new Error('denied'));
+    const ignored = () => Promise.resolve();
+    expect(await statuses(removeToTrash(store, [idOf('old.txt')], refused))).toEqual(['failed']);
+    expect(await statuses(removeToTrash(store, [idOf('old.txt')], ignored))).toEqual(['failed']);
     expect(store.session().decisions[idOf('old.txt')]).toBe('remove');
   });
 
@@ -171,6 +201,102 @@ describe('removal', () => {
     await reconcileOperations(store);
     expect(store.unfinishedOperations()).toHaveLength(0);
     expect(existsSync(join(root, 'old.txt'))).toBe(true);
+  });
+});
+
+describe('removing a folder', () => {
+  beforeEach(async () => {
+    await put('project/a.txt', 'a');
+    await put('project/deep/b.txt', 'b');
+    await put('other.txt', 'o');
+    await library.addFolder(root);
+  });
+
+  it('moves it whole and forgets its contents', async () => {
+    decide('project', 'remove');
+    decide('a.txt', 'remove');
+    const results = await removeToTrash(store, [idOf('a.txt'), idOf('project')], trash);
+    expect(results).toMatchObject([
+      { name: 'project', status: 'success' },
+      { name: 'a.txt', status: 'success', message: 'Moved to Trash with its folder' },
+    ]);
+    expect(existsSync(join(bin, 'project', 'deep', 'b.txt'))).toBe(true);
+    expect(store.items().map((i) => i.name)).toEqual(['other.txt']);
+  });
+
+  it('refuses when a file inside was kept', async () => {
+    decide('b.txt', 'keep');
+    decide('project', 'remove');
+    expect(await preflight(store, [idOf('project')])).toMatchObject([
+      { reason: 'Contains files you chose to keep. Not moved.' },
+    ]);
+    expect(await statuses(removeToTrash(store, [idOf('project')], trash))).toEqual(['failed']);
+    expect(existsSync(join(root, 'project'))).toBe(true);
+  });
+
+  it.each([
+    ['a file was edited', () => put('project/deep/b.txt', 'rewritten')],
+    ['a file appeared', () => put('project/deep/new.txt', 'n')],
+    ['a hidden file appeared', () => put('project/.env', 'secret')],
+    ['a file disappeared', () => rm(join(root, 'project/a.txt'))],
+  ])('asks again after %s', async (_case, change) => {
+    decide('project', 'remove');
+    await change();
+    expect(await statuses(removeToTrash(store, [idOf('project')], trash))).toEqual(['changed']);
+    expect(existsSync(join(root, 'project'))).toBe(true);
+    expect(store.session().decisions).toEqual({});
+  });
+});
+
+/** A ZIP with a central directory only, which is all the inspector reads. */
+function zipOf(names: string[]): Buffer {
+  const records = names.map((name) => {
+    const record = Buffer.alloc(46 + Buffer.byteLength(name));
+    record.writeUInt32LE(0x02014b50, 0);
+    record.writeUInt32LE(3, 20);
+    record.writeUInt32LE(9, 24);
+    record.writeUInt16LE(Buffer.byteLength(name), 28);
+    record.write(name, 46);
+    return record;
+  });
+  const directory = Buffer.concat(records);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(names.length, 8);
+  end.writeUInt16LE(names.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  return Buffer.concat([directory, end]);
+}
+
+describe('inspecting and opening', () => {
+  it('lists a ZIP without extracting it, and says why it cannot', async () => {
+    const zip = join(base, 'a.zip');
+    await writeFile(zip, zipOf(['docs/', 'docs/read me.txt']));
+    expect((await listZip(zip)).entries).toMatchObject([
+      { path: 'docs/', directory: true },
+      { path: 'docs/read me.txt', size: 9, compressed: 3, directory: false, encrypted: false },
+    ]);
+    const broken = join(base, 'broken.zip');
+    await writeFile(broken, 'not a zip');
+    expect(await listZip(broken)).toMatchObject({
+      entries: [],
+      note: expect.stringMatching(/not found/),
+    });
+  });
+
+  it('lists a folder without hidden items or links', async () => {
+    await put('a.txt', 'a');
+    await put('.hidden', 'x');
+    await symlink(base, join(root, 'out'));
+    const listing = await listFolder(root);
+    expect(listing.entries).toEqual([{ path: 'a.txt', size: 1, directory: false }]);
+    expect(listing.note).toMatch(/not listed/);
+  });
+
+  it('treats programs and scripts as not openable', async () => {
+    expect(await isRunnable(await put('a.desktop', '[Desktop Entry]'))).toBe(true);
+    expect(await isRunnable(await put('tool', '#!/bin/sh'))).toBe(true);
+    expect(await isRunnable(await put('photo.jpg', 'jpeg'))).toBe(false);
   });
 });
 
