@@ -12,7 +12,6 @@ Design 4.4 đã bổ sung hầu hết các màn hình trong danh sách trước 
 | # | Lỗi | Gợi ý sửa |
 |---|---|---|
 | 1 | Nút ▶ trên thẻ video nằm sát mép trên khung, không nằm giữa | Cho `.preview.media-fit .play` định vị tuyệt đối ở giữa |
-| 2 | Preview file text: nhãn `TXT` vẫn sát dòng chữ đầu | Tăng `padding-top` của `.txtpreview` |
 
 ## Chưa có design, app đang làm tạm
 
