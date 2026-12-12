@@ -11,7 +11,7 @@ interface Props {
   item: DataItem;
   source: string;
   onShowInFolder: () => void;
-  onOpenExternal: () => void;
+  onOpenWith: () => void;
   onClose: () => void;
 }
 
@@ -37,6 +37,7 @@ export function PreviewDialog({ item, source, ...actions }: Props) {
             detail
             frame={zoom.frame}
             page={page}
+            zoom={zoom.zoom}
             onPages={setPages}
             onResolution={setResolution}
           />
@@ -64,7 +65,7 @@ export function PreviewDialog({ item, source, ...actions }: Props) {
           ))}
           <p className="demo-label">{item.relativePath}</p>
           <Secondary onClick={actions.onShowInFolder}>Show in folder</Secondary>
-          <Secondary onClick={actions.onOpenExternal}>Open with another app</Secondary>
+          <Secondary onClick={actions.onOpenWith}>Open with another app</Secondary>
         </aside>
       </div>
     </Modal>

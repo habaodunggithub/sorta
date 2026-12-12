@@ -41,14 +41,42 @@ body {
   height: 100%;
   object-fit: contain;
   pointer-events: none;
+  /* The video is drawn on its own layer, which the frame's corners do not clip. */
+  border-radius: inherit;
+}
+
+.preview video[controls] {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/*
+ * Owner's change to design 4.4: the play button sits in the middle of the frame,
+ * with a glass triangle.
+ */
+.app.meadow .preview .play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 76px;
+  height: 76px;
+  padding: 0 0 0 4px;
+  z-index: 3;
+}
+
+/* A tall video makes a narrow card; its buttons still need room for their labels. */
+.app.meadow .deck.media-deck + .actions {
+  min-width: min(100%, 340px);
+}
+
+.playglyph {
+  width: 38px;
+  height: 38px;
+  filter: drop-shadow(0 2px 2px rgba(10, 48, 36, 0.55)) drop-shadow(0 0 7px rgba(10, 48, 36, 0.25));
 }
 
 .preview audio {
   width: min(90%, 420px);
-}
-
-.modal .preview video {
-  pointer-events: auto;
 }
 
 .txtpreview {
@@ -62,6 +90,25 @@ body {
 .docpreview canvas {
   display: block;
   width: 100%;
+}
+
+/*
+ * The page is redrawn larger instead of being stretched: the box grows up to the
+ * frame, then the page scrolls inside it.
+ */
+.app.meadow .preview-modal .docpreview.pdfpage {
+  transform: none;
+  width: min(96%, calc(var(--zoom, 1) * min(80%, 620px)));
+  max-width: 96%;
+  cursor: grab;
+}
+
+.app.meadow .preview-modal .docpreview.pdfpage:active {
+  cursor: grabbing;
+}
+
+.preview-modal .docpreview.pdfpage canvas {
+  margin-inline: auto;
 }
 
 .reviewrow video {

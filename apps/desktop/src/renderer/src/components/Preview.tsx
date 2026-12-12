@@ -1,9 +1,10 @@
 import type { DataItem } from '@sorta/core';
-import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { isContainer, typeLabel } from '../lib/labels';
-import { openPdf, renderPage } from '../lib/pdf';
 import { ContainerPreview } from './ContainerPreview';
 import { Icon } from './Icon';
+import { PdfPage } from './PdfPage';
+import { VideoPlayer } from './VideoPlayer';
 
 /** Larger PDFs are not loaded into memory for a preview. */
 const PDF_LIMIT = 150 * 1024 * 1024;
@@ -17,6 +18,8 @@ export interface PreviewProps {
   /** For zoom and pan in a dialog. */
   frame?: HTMLAttributes<HTMLDivElement>;
   page?: number;
+  /** Magnification of a PDF page; other media are zoomed by `frame`. */
+  zoom?: number;
   onPages?: (pages: number) => void;
   onResolution?: (resolution: string) => void;
 }
@@ -97,7 +100,7 @@ function Content({ item, detail, onError, ...rest }: PreviewProps & { onError: (
         />
       );
     case 'video':
-      return <Video url={url} detail={detail} onError={onError} onResolution={rest.onResolution} />;
+      return <VideoPlayer url={url} onError={onError} onResolution={rest.onResolution} />;
     case 'audio':
       return (
         <div style={{ textAlign: 'center' }}>
@@ -108,11 +111,7 @@ function Content({ item, detail, onError, ...rest }: PreviewProps & { onError: (
         </div>
       );
     case 'pdf':
-      return item.size > PDF_LIMIT ? (
-        <DocumentPage item={item} />
-      ) : (
-        <Pdf item={item} url={url} page={rest.page ?? 1} onPages={rest.onPages} />
-      );
+      return <Pdf item={item} detail={detail} {...rest} />;
     case 'text':
       return <Text item={item} />;
     case 'document':
@@ -132,41 +131,6 @@ function Content({ item, detail, onError, ...rest }: PreviewProps & { onError: (
         </Block>
       );
   }
-}
-
-const clock = (seconds: number) =>
-  `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
-
-interface VideoProps {
-  url: string;
-  detail?: boolean;
-  onError: () => void;
-  onResolution?: (resolution: string) => void;
-}
-
-function Video({ url, detail, onError, onResolution }: VideoProps) {
-  const [duration, setDuration] = useState<number>();
-  const loaded = (e: React.SyntheticEvent<HTMLVideoElement>) => {
-    const video = e.currentTarget;
-    setDuration(video.duration);
-    onResolution?.(`${video.videoWidth} × ${video.videoHeight}`);
-  };
-  if (detail) return <video src={url} controls onError={onError} onLoadedMetadata={loaded} />;
-  return (
-    <>
-      <video
-        src={`${url}#t=0.1`}
-        preload="metadata"
-        muted
-        onError={onError}
-        onLoadedMetadata={loaded}
-      />
-      <span className="play">▶</span>
-      {duration !== undefined && Number.isFinite(duration) && (
-        <span className="duration">{clock(duration)}</span>
-      )}
-    </>
-  );
 }
 
 function useText(id: string) {
@@ -203,54 +167,17 @@ function DocumentPage({ item }: { item: DataItem }) {
   );
 }
 
-interface PdfProps {
-  item: DataItem;
-  url: string;
-  page: number;
-  onPages?: (pages: number) => void;
-}
-
-type PdfDocument = Awaited<ReturnType<typeof openPdf>>;
-
-function Pdf({ item, url, page, onPages }: PdfProps) {
-  const host = useRef<HTMLDivElement>(null);
-  const [pdf, setPdf] = useState<PdfDocument>();
+/** A PDF page, or the plain document page when it cannot be drawn. */
+function Pdf({ item, detail, page = 1, zoom = 1, onPages }: PreviewProps) {
   const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const abort = new AbortController();
-    let opened: PdfDocument | undefined;
-    openPdf(url, abort.signal).then(
-      (value) => {
-        opened = value;
-        if (abort.signal.aborted) void value.loadingTask.destroy();
-        else setPdf(value);
-      },
-      () => !abort.signal.aborted && setFailed(true),
-    );
-    return () => {
-      abort.abort();
-      void opened?.loadingTask.destroy();
-    };
-  }, [url]);
-
-  useEffect(() => {
-    if (!pdf) return;
-    onPages?.(pdf.numPages);
-    let live = true;
-    const target = host.current!;
-    const canvas = document.createElement('canvas');
-    renderPage(pdf, page, canvas, target.clientWidth || 360).then(
-      () => live && target.replaceChildren(canvas),
-      () => live && setFailed(true),
-    );
-    return () => {
-      live = false;
-    };
-    // `onPages` only reports the count.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pdf, page]);
-
-  if (failed) return <DocumentPage item={item} />;
-  return <div ref={host} className="docpreview pdfpage" />;
+  if (failed || item.size > PDF_LIMIT) return <DocumentPage item={item} />;
+  return (
+    <PdfPage
+      url={window.sorta.fileUrl(item.id)}
+      page={page}
+      zoom={detail ? zoom : undefined}
+      onPages={onPages}
+      onError={() => setFailed(true)}
+    />
+  );
 }
