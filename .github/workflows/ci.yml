@@ -35,6 +35,27 @@ jobs:
           path: apps/desktop/release/*.AppImage
           retention-days: 7
 
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Package for Windows
+        if: github.ref == 'refs/heads/main'
+        run: pnpm dist:win
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Sorta-windows-x64
+          path: apps/desktop/release/*.exe
+          retention-days: 7
+
   android:
     runs-on: ubuntu-latest
     steps:
