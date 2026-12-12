@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs';
-import { readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -64,7 +64,11 @@ async function createFixtures() {
 
   const browser = await chromium.launch({ channel: 'chrome' });
   const page = await browser.newPage();
-  await page.setContent('<h1 style="font-size:64px">Quarterly report</h1><p>Real PDF page.</p>');
+  const line =
+    'Quarterly figures: revenue 1,204; costs 988; margin 17.9%. Small print stays legible.';
+  await page.setContent(
+    `<h1 style="font-size:40px">Quarterly report</h1>${`<p style="font-size:11px">${line}</p>`.repeat(40)}`,
+  );
   await page.pdf({ path: join(library, 'report.pdf') });
   await browser.close();
 
@@ -82,6 +86,36 @@ async function createFixtures() {
     'video',
   );
   optional('ffmpeg', [...source('sine=duration=1'), join(library, 'voice.wav')], 'audio');
+  // What an iPhone records: H.264 and AAC in a QuickTime file, held upright.
+  optional(
+    'ffmpeg',
+    [
+      ...source('testsrc=duration=6:size=360x640:rate=30'),
+      ...source('sine=duration=6'),
+      ...['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest'],
+      join(library, 'iphone.mov'),
+    ],
+    'iPhone video',
+  );
+  copyFileSync(join(appDir, 'test/fixtures/sample.heic'), join(library, 'photo.heic'));
+  registerTestViewer();
+}
+
+/** An application that only notes what it was asked to open. */
+const opened = join(sandbox, 'opened.txt');
+function registerTestViewer() {
+  const script = join(sandbox, 'viewer.sh');
+  writeFileSync(script, `printf '%s' "$1" > '${opened}'\n`);
+  mkdirSync(join(data, 'applications'), { recursive: true });
+  writeFileSync(
+    join(data, 'applications/sorta-test-viewer.desktop'),
+    `[Desktop Entry]\nType=Application\nName=Sorta Test Viewer\nExec=/bin/sh ${script} %f\n`,
+  );
+  mkdirSync(join(sandbox, 'config'), { recursive: true });
+  writeFileSync(
+    join(sandbox, 'config/mimeapps.list'),
+    '[Added Associations]\nimage/heif=sorta-test-viewer.desktop;\nimage/heic=sorta-test-viewer.desktop;\n',
+  );
 }
 
 const problems = [];
@@ -128,6 +162,16 @@ const nav = (page, label) => page.locator(`.nav button:has-text("${label}")`).cl
 const press = async (page, button) => page.getByRole('button', { name: button }).click();
 const close = (page) => page.getByRole('button', { name: 'Close', exact: true }).click();
 const openSources = (page) => page.locator('.sourcebox > .sourcebtn').first().click();
+/** Skips cards until the named one is shown. */
+async function skipTo(page, name, limit) {
+  for (let i = 0; i < limit && (await heading(page)) !== name; i++) {
+    await page.keyboard.press('Space');
+  }
+  assert.equal(await heading(page), name);
+}
+const undoSkips = async (page) => {
+  while (await stat(page, 'Skipped')) await page.keyboard.press('Control+z');
+};
 const pickType = async (page, type) => {
   await page.locator('.sourcebox .filter').click();
   await page.locator(`.sourcebox [role=option]:has-text("${type}")`).click();
@@ -217,6 +261,80 @@ try {
   while (await stat(page, 'Skipped')) await page.keyboard.press('Control+z');
   await pickType(page, 'All files');
   step('opened the detail view and zoomed');
+
+  await pickType(page, 'Images');
+  await skipTo(page, 'photo.heic', total);
+  const picture = page.locator('.filecard img');
+  await page.waitForFunction(() => document.querySelector('.filecard img')?.naturalWidth > 0);
+  assert.equal(await picture.evaluate((img) => img.naturalWidth), 1200);
+  await shot(page, 'heic');
+  await press(page, 'Open preview');
+  await page.locator('.meta-row:has-text("1200 × 900")').waitFor();
+  await press(page, 'Open with another app');
+  await page.locator('.modal[aria-label="Open with"] .sourcebtn').first().waitFor();
+  await shot(page, 'open-with');
+  await press(page, /Sorta Test Viewer/);
+  for (let i = 0; i < 50 && !existsSync(opened); i++) await page.waitForTimeout(100);
+  assert.equal(readFileSync(opened, 'utf8'), join(library, 'photo.heic'));
+  await close(page);
+  await undoSkips(page);
+  step('showed a HEIC picture and opened it with a chosen application');
+
+  if (existsSync(join(library, 'iphone.mov'))) {
+    await pickType(page, 'Videos');
+    await skipTo(page, 'iphone.mov', total);
+    const video = page.locator('.filecard video');
+    await page.waitForFunction(() => document.querySelector('.filecard video')?.videoWidth > 0);
+    await shot(page, 'video-poster');
+    await press(page, 'Play video');
+    await page.waitForTimeout(1500);
+    const state = await video.evaluate((v) => [v.paused, v.muted, v.currentTime > 0.8]);
+    assert.deepEqual(state, [false, false, true], 'the video plays, with sound');
+    // Dragging on a playing video must not decide anything.
+    const box = await video.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 300, box.y + box.height / 3, { steps: 5 });
+    await page.mouse.up();
+    assert.equal(await heading(page), 'iphone.mov');
+    assert.equal(await stat(page, 'Kept'), 0);
+    await shot(page, 'video-playing');
+    await press(page, 'Open preview');
+    await page.locator('.preview-modal video').waitFor();
+    await press(page, 'Play video');
+    await shot(page, 'video-detail');
+    await close(page);
+    await undoSkips(page);
+    step('played an iPhone video in the card and in the detail view');
+  }
+
+  await pickType(page, 'PDF');
+  await press(page, 'Open preview');
+  const canvas = page.locator('.preview-modal canvas');
+  await canvas.waitFor();
+  const size = () =>
+    canvas.evaluate((c) => ({ pixels: c.width, shown: c.getBoundingClientRect().width }));
+  await page.waitForTimeout(500);
+  const fit = await size();
+  assert.ok(fit.pixels >= fit.shown * 1.9, 'drawn at twice the shown size');
+  await shot(page, 'pdf');
+  for (let i = 0; i < 4; i++) await press(page, 'Zoom in');
+  await page.waitForTimeout(800);
+  const enlarged = await size();
+  assert.ok(enlarged.shown > fit.shown * 1.9, 'the page grows');
+  assert.ok(enlarged.pixels >= enlarged.shown * 1.9, 'and is drawn again, not stretched');
+  await shot(page, 'pdf-200');
+  const view = page.locator('.preview-modal .docpreview');
+  const area = await view.boundingBox();
+  await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(area.x + 20, area.y + 20, { steps: 5 });
+  await page.mouse.up();
+  assert.ok(await view.evaluate((v) => v.scrollLeft + v.scrollTop > 0), 'and can be dragged');
+  await shot(page, 'pdf-zoomed');
+  await close(page);
+  await pickType(page, 'All files');
+  step('read a PDF sharply at 200% and dragged around it');
 
   await nav(page, 'Similar');
   await page.locator('.similarcard').first().waitFor({ timeout: 20000 });

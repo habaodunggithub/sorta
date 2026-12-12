@@ -75,7 +75,8 @@ export function installMockApi({ structures, empty }) {
     confirmRemoval: async () => ({ results: [], snapshot }),
     openTrash: async () => true,
     showInFolder: async () => true,
-    openExternal: async () => null,
+    openWithApps: async () => ({ apps: [] }),
+    openWith: async () => null,
     readText: async (id) =>
       id === 'ideas.txt'
         ? '# Ideas for a simpler day\n\n01. Clear the unnecessary.\n02. Keep what matters.\n' +
