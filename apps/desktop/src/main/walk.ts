@@ -1,0 +1,104 @@
+import { createHash } from 'node:crypto';
+import type { BigIntStats } from 'node:fs';
+import { lstat, opendir } from 'node:fs/promises';
+import { join, relative, sep } from 'node:path';
+import { isHidden, type FileIdentity } from '@sorta/core';
+import { identityOf } from './fs';
+
+const PASSED_OVER = ['EACCES', 'EPERM', 'ENOENT'];
+
+export interface Visitor {
+  /** Every visible file and directory below the root, parents before children. */
+  visit(path: string, name: string, stats: BigIntStats): void;
+  /** Something that is there but was left out: hidden, a link, unreadable, another drive. */
+  skip?(path: string): void;
+}
+
+/** Walks a directory without following links or leaving its file system. */
+export async function walk(root: string, visitor: Visitor, signal?: AbortSignal): Promise<void> {
+  const device = (await lstat(root, { bigint: true })).dev;
+  const pending = [root];
+  for (let dir = pending.pop(); dir; dir = pending.pop()) {
+    try {
+      for await (const entry of await opendir(dir)) {
+        signal?.throwIfAborted();
+        const path = join(dir, entry.name);
+        if (isHidden(entry.name) || !(entry.isFile() || entry.isDirectory())) {
+          visitor.skip?.(path);
+          continue;
+        }
+        const stats = await lstat(path, { bigint: true }).catch(() => null);
+        if (!stats || stats.dev !== device || !(stats.isFile() || stats.isDirectory())) {
+          visitor.skip?.(path);
+          continue;
+        }
+        if (stats.isDirectory()) pending.push(path);
+        visitor.visit(path, entry.name, stats);
+      }
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (dir === root || !PASSED_OVER.includes(code ?? '')) throw error;
+      visitor.skip?.(dir);
+    }
+  }
+}
+
+export interface TreeSummary {
+  identity: FileIdentity;
+  /** Changes when anything below the directory is added, removed, edited or replaced. */
+  tree: string;
+  modifiedMs: number;
+}
+
+/** Collects what identifies a whole directory, from the same walk that lists it. */
+export class TreeTally {
+  private readonly lines: string[] = [];
+  private bytes = 0;
+  private modifiedMs: number;
+  private complete = true;
+
+  constructor(
+    private readonly root: string,
+    private readonly stats: BigIntStats,
+  ) {
+    this.modifiedMs = Number(stats.mtimeMs);
+  }
+
+  add(path: string, stats: BigIntStats): void {
+    const directory = stats.isDirectory();
+    const name = relative(this.root, path).split(sep).join('/');
+    const size = directory ? 0n : stats.size;
+    this.lines.push(`${name}\0${directory ? 'd' : 'f'}\0${size}\0${stats.mtimeNs}\0${stats.ino}\n`);
+    this.bytes += Number(size);
+    this.modifiedMs = Math.max(this.modifiedMs, Number(stats.mtimeMs));
+  }
+
+  spoil(): void {
+    this.complete = false;
+  }
+
+  /** null when something inside could not be accounted for. */
+  summary(): TreeSummary | null {
+    if (!this.complete) return null;
+    const hash = createHash('sha256');
+    for (const line of this.lines.sort()) hash.update(line);
+    return {
+      identity: { ...identityOf(this.stats), size: this.bytes },
+      tree: hash.digest('hex'),
+      modifiedMs: this.modifiedMs,
+    };
+  }
+}
+
+/**
+ * Summary of a directory as it is now. null when it holds anything Sorta must not
+ * move along with it: hidden files, links, other drives or unreadable parts.
+ */
+export async function inspectTree(path: string): Promise<TreeSummary | null> {
+  const tally = new TreeTally(path, await lstat(path, { bigint: true }));
+  await walk(path, {
+    visit: (child, _name, stats) => tally.add(child, stats),
+    skip: () => tally.spoil(),
+  });
+  return tally.summary();
+}
