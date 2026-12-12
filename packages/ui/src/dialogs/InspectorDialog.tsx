@@ -1,5 +1,5 @@
 import { useMemo, useState, type CSSProperties } from 'react';
-import type { Listing } from '../../../shared/api';
+import type { Listing } from '../api';
 import { Secondary } from '../components/Buttons';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';

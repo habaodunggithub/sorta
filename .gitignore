@@ -12,7 +12,7 @@ Thumbs.db
 tests/visual/output/
 
 # Kept on the developer's machine, not published.
-# The leading slash matters: renderer/src/design/ is source code.
+# The leading slash matters: packages/ui/src/design/ is source code.
 /tests/
 /apps/*/test/
 /packages/*/test/

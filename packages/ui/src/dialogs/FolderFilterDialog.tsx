@@ -1,4 +1,4 @@
-import type { Folder } from '../../../shared/api';
+import type { Folder } from '../api';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 

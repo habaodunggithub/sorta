@@ -1,6 +1,6 @@
 import { open, lstat, type FileHandle } from 'node:fs/promises';
 import { basename, relative, sep } from 'node:path';
-import type { ContainerEntry, Listing } from '../shared/api';
+import type { ContainerEntry, Listing } from '@sorta/ui/api';
 import { walk } from './walk';
 
 const MAX_ENTRIES = 50_000;

@@ -1,4 +1,4 @@
-import type { ContainerEntry } from '../../../shared/api';
+import type { ContainerEntry } from '../api';
 
 export interface TreeNode {
   name: string;

@@ -8,7 +8,7 @@ import {
   type SessionState,
 } from '@sorta/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AddFolderResult, RemovalResult, ScanProgress, Snapshot } from '../../../shared/api';
+import type { AddFolderResult, RemovalResult, ScanProgress, Snapshot } from '../api';
 
 const EMPTY: Snapshot = { folders: [], items: [], session: emptySession() };
 const TOAST_MS = 1800;

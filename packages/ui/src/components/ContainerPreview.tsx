@@ -1,6 +1,6 @@
 import { formatSize, type DataItem } from '@sorta/core';
 import { useEffect, useState } from 'react';
-import type { Listing } from '../../../shared/api';
+import type { Listing } from '../api';
 import { plural, typeLabel } from '../lib/labels';
 import { Icon } from './Icon';
 

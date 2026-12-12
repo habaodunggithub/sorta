@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import type { SortaApi } from '../shared/api';
+import type { SortaApi } from '@sorta/ui/api';
 
 const invoke = (channel: string, ...args: unknown[]) =>
   ipcRenderer.invoke(`sorta:${channel}`, ...args);

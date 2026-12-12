@@ -1,5 +1,5 @@
 import type { DataItem } from '@sorta/core';
-import type { Folder } from '../../../shared/api';
+import type { Folder } from '../api';
 import { Primary, Secondary } from '../components/Buttons';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';

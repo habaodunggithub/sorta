@@ -11,7 +11,7 @@ import {
   type KindFilter,
 } from '@sorta/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { AppChoice, Blocker, Listing, RemovalResult } from '../../shared/api';
+import type { AppChoice, Blocker, Listing, RemovalResult } from './api';
 import { Icon } from './components/Icon';
 import { SessionSummary } from './components/SessionSummary';
 import { Sidebar, type Mode } from './components/Sidebar';

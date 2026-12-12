@@ -1,5 +1,5 @@
 import { formatSize } from '@sorta/core';
-import type { Blocker, RemovalResult } from '../../../shared/api';
+import type { Blocker, RemovalResult } from '../api';
 import { Primary, Secondary } from '../components/Buttons';
 import { Modal } from '../components/Modal';
 import { percent, ProgressBar } from '../components/ProgressBar';

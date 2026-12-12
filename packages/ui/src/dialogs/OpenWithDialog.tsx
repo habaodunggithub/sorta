@@ -1,4 +1,4 @@
-import type { AppChoice } from '../../../shared/api';
+import type { AppChoice } from '../api';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 
