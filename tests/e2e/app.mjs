@@ -1,6 +1,6 @@
 // Drives the built Electron app against a temporary folder, including a real move
 // to the Trash. App data and Trash are redirected, so nothing of the user's is touched.
-// Run `pnpm build` first.
+// Run `pnpm build` first, or set SORTA_APP to a packaged executable to test that.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -61,9 +61,13 @@ const problems = [];
 
 async function launch() {
   const app = await _electron.launch({
-    executablePath: electron,
+    executablePath: process.env.SORTA_APP ?? electron,
     // Headless: no window on screen, and nothing stalls when it would be hidden.
-    args: [appDir, '--ozone-platform=headless', ...(process.env.CI ? ['--no-sandbox'] : [])],
+    args: [
+      ...(process.env.SORTA_APP ? [] : [appDir]),
+      '--ozone-platform=headless',
+      ...(process.env.CI ? ['--no-sandbox'] : []),
+    ],
     env: {
       ...process.env,
       XDG_CONFIG_HOME: join(sandbox, 'config'),
