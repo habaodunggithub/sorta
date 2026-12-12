@@ -75,6 +75,8 @@ export function androidDevice(native: Native) {
     albums: () => native.call<{ volume: string; path: string; count: number }[]>('albums'),
     pickFolder: () => native.call<PickedFolder | null>('pickFolder'),
     releaseFolder: (treeUri: string) => native.call<null>('releaseFolder', { treeUri }),
+    /** Drops what the native side knows about a source's files. */
+    forget: (sourceId: string) => native.call<null>('forget', { sourceId }),
     scan: (sources: ScanSource[]) => native.call<ScanResult>('scan', { sources }),
     cancelScan: () => native.call<null>('cancelScan'),
     canTrash: (ids: string[]) =>

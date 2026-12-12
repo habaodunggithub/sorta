@@ -95,6 +95,7 @@ class Bridge(
         "albums" -> sources.albums()
         "pickFolder" -> sources.pickFolder()
         "releaseFolder" -> sources.releaseFolder(params.getString("treeUri"))
+        "forget" -> registry.replace("${params.getString("sourceId")}/", emptyList())
         "scan" -> {
             cancelScan.set(false)
             sources.scan(params.getJSONArray("sources"), cancelScan) { found, total ->

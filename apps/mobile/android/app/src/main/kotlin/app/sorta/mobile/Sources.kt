@@ -174,10 +174,16 @@ class Sources(
         onProgress: (Int, Int) -> Unit,
     ): JSONObject {
         var found = 0
+        // The media library knows how much there is; a picked folder does not.
+        val known = (0 until sources.length()).all {
+            sources.getJSONObject(it).getString("kind") == "media"
+        }
+        var total = 0
+        val expect = { count: Int -> if (known) total += count }
         val tick = {
             if (cancelled.get()) throw ScanCancelled()
             found += 1
-            if (found % PROGRESS_STEP == 0) onProgress(found, 0)
+            if (found % PROGRESS_STEP == 0) onProgress(found, total)
         }
         val results = JSONArray()
         onProgress(0, 0)
@@ -187,7 +193,7 @@ class Sources(
                 val id = source.getString("id")
                 val media = source.getString("kind") == "media"
                 val entries = try {
-                    if (media) scanMedia(source, tick) else scanTree(source, tick)
+                    if (media) scanMedia(source, expect, tick) else scanTree(source, tick)
                 } catch (cancel: ScanCancelled) {
                     throw cancel
                 } catch (_: Exception) {
@@ -232,7 +238,11 @@ class Sources(
      * `path` is a directory on the volume, listing every file Android lets us see
      * there, or empty for all photos, videos and audio.
      */
-    private fun scanMedia(source: JSONObject, tick: () -> Unit): List<Found> {
+    private fun scanMedia(
+        source: JSONObject,
+        expect: (Int) -> Unit,
+        tick: () -> Unit,
+    ): List<Found> {
         if (access() == "none" && !allFiles()) {
             throw SecurityException("No access to the media library")
         }
@@ -274,6 +284,7 @@ class Sources(
                 null,
             ) ?: throw IllegalStateException("The media library did not answer")
             cursor.use { row ->
+                expect(row.count)
                 while (row.moveToNext()) {
                     val name = row.getString(1) ?: continue
                     val directory = row.getString(2).orEmpty().trim('/')

@@ -152,6 +152,14 @@ export function createMobileApi(options: MobileOptions): SortaApi {
     return { folders, items: visibleItems(store).map(toDataItem), session: store.session() };
   }
 
+  /** Stops looking at a source: its records, its grant and what native holds. */
+  async function forget(source: SourceRecord): Promise<void> {
+    await (await open()).removeSource(source.id);
+    unavailable.delete(source.id);
+    await device.forget(source.id);
+    if (source.treeUri) await device.releaseFolder(source.treeUri);
+  }
+
   /** Adds a source and reads it; forgotten again if the user cancels the scan. */
   async function add(source: Omit<SourceRecord, 'order' | 'subfolders'>): Promise<AddFolderResult> {
     const store = await open();
@@ -160,10 +168,7 @@ export function createMobileApi(options: MobileOptions): SortaApi {
     try {
       finished = await scan([record]);
     } finally {
-      if (!finished) {
-        await store.removeSource(record.id);
-        if (record.treeUri) await device.releaseFolder(record.treeUri);
-      }
+      if (!finished) await forget(record);
     }
     if (!finished) return { status: 'cancelled' };
     return { status: 'added', folderId: record.id, snapshot: await snapshot() };
@@ -279,11 +284,8 @@ export function createMobileApi(options: MobileOptions): SortaApi {
     addDroppedFolder: async () => ({ status: 'cancelled' }),
 
     async removeFolder(folderId) {
-      const store = await open();
-      const source = store.sources().find((s) => s.id === folderId);
-      await store.removeSource(folderId);
-      unavailable.delete(folderId);
-      if (source?.treeUri) await device.releaseFolder(source.treeUri);
+      const source = (await open()).sources().find((s) => s.id === folderId);
+      if (source) await forget(source);
       return snapshot();
     },
 

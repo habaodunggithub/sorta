@@ -12,11 +12,17 @@ import java.security.MessageDigest
 /**
  * JPEG versions of pictures, made with the device's own decoders: HEIC for the
  * page to show at all, and smaller copies so that large photos stay smooth. They
- * are cached until the file changes or the user clears the cache.
+ * are cached until the file changes, the user clears the cache, or the cache is
+ * full; then the copies unused the longest go first.
  */
 object Pictures {
     private const val QUALITY = 90
     private const val FOLDER = "pictures"
+
+    private const val LIMIT = 256L * 1024 * 1024
+
+    /** Bytes in the cache; -1 until counted. */
+    private var used = -1L
 
     /** `side` is the longest side of the result, at most. */
     fun jpeg(context: Context, entry: Entry, side: Int): File {
@@ -25,7 +31,10 @@ object Pictures {
             .joinToString("") { "%02x".format(it) }
         val folder = File(context.cacheDir, FOLDER).apply { mkdirs() }
         val target = File(folder, "$name.jpg")
-        if (target.length() > 0) return target
+        if (target.length() > 0) {
+            target.setLastModified(System.currentTimeMillis())
+            return target
+        }
 
         val video = entry.mime?.startsWith("video/") == true
         val bitmap = if (video) frame(context, entry.uri, side) else still(context, entry.uri, side)
@@ -36,7 +45,25 @@ object Pictures {
         val partial = File.createTempFile(name, ".part", folder)
         partial.writeBytes(bytes.toByteArray())
         partial.renameTo(target)
+        added(folder, target)
         return target
+    }
+
+    /** Makes room, counting the folder only once. `keep` is the copy just made. */
+    @Synchronized
+    private fun added(folder: File, keep: File) {
+        used = if (used < 0) {
+            folder.listFiles().orEmpty().sumOf { it.length() }
+        } else {
+            used + keep.length()
+        }
+        if (used <= LIMIT) return
+        for (file in folder.listFiles().orEmpty().sortedBy { it.lastModified() }) {
+            if (file == keep) continue
+            val length = file.length()
+            if (file.delete()) used -= length
+            if (used <= LIMIT * 3 / 4) return
+        }
     }
 
     /** Turned as its EXIF data says. */
@@ -69,7 +96,9 @@ object Pictures {
         }
     }
 
+    @Synchronized
     fun clear(context: Context) {
         File(context.cacheDir, FOLDER).deleteRecursively()
+        used = -1
     }
 }
