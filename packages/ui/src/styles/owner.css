@@ -132,8 +132,11 @@
   }
 }
 
-/* A tall video is narrower than its card, which has to hold the controls. */
-.app.meadow .deck.media-deck .filecard > .preview.media-fit:has(video) {
+/*
+ * A tall video is narrower than its card, which has to hold the controls. This
+ * also holds for the card waiting underneath, whatever kind of file is on top.
+ */
+.app.meadow .deck .filecard > .preview.media-fit:has(video) {
   width: var(--fit-media, 100%);
 }
 
