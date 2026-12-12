@@ -8,9 +8,10 @@ export type DataKind =
   | 'presentation'
   | 'text'
   | 'archive'
+  | 'folder'
   | 'unknown';
 
-/** Options of the "File type" select, spelled as in the design. */
+/** Options of the "File type" menu, spelled as in the design. */
 export const KIND_FILTERS = [
   'All files',
   'Images',
@@ -18,6 +19,9 @@ export const KIND_FILTERS = [
   'PDF',
   'Documents',
   'Text',
+  'Audio',
+  'Folders',
+  'Archives',
   'Other',
 ] as const;
 export type KindFilter = (typeof KIND_FILTERS)[number];
@@ -33,7 +37,7 @@ export interface DataItem {
   kind: DataKind;
   size: number;
   modifiedMs: number;
-  /** Path below the added folder, for display only. */
+  /** Path below the added folder, "/" separated. A "/" means it sits in a subfolder. */
   relativePath: string;
 }
 

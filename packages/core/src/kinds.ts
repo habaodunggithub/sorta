@@ -1,6 +1,6 @@
 import type { DataKind, KindFilter } from './types';
 
-const EXTENSIONS: Record<Exclude<DataKind, 'unknown'>, string> = {
+const EXTENSIONS: Record<Exclude<DataKind, 'folder' | 'unknown'>, string> = {
   image: 'jpg jpeg png gif webp bmp svg avif heic heif tif tiff',
   video: 'mp4 mov m4v webm mkv avi',
   audio: 'mp3 wav m4a flac ogg opus aac',
@@ -24,7 +24,10 @@ const KINDS_BY_FILTER: Record<Exclude<KindFilter, 'All files'>, DataKind[]> = {
   PDF: ['pdf'],
   Documents: ['document', 'spreadsheet', 'presentation'],
   Text: ['text'],
-  Other: ['audio', 'archive', 'unknown'],
+  Audio: ['audio'],
+  Folders: ['folder'],
+  Archives: ['archive'],
+  Other: ['unknown'],
 };
 
 export function extensionOf(name: string): string {
