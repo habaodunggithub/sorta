@@ -10,6 +10,7 @@ import {
 import type { AddFolderResult, Folder, ScanProgress, Snapshot } from '@sorta/ui/api';
 import type { FolderRecord, ItemRecord, Store } from './db';
 import { countFiles, scanFolder } from './scanner';
+import { isInHiddenFolder } from './windows/hidden';
 
 const PROGRESS_STEP = 100;
 
@@ -85,6 +86,10 @@ export class Library {
     }
     const rejection = folderRejection(path);
     if (rejection) return { status: 'rejected', reason: rejection };
+    // Windows: hidden by attribute rather than by name.
+    if (await isInHiddenFolder(path)) {
+      return { status: 'rejected', reason: 'Hidden folders cannot be added.' };
+    }
     if (this.store.folders().some((f) => foldersOverlap(f.path, path))) {
       return { status: 'rejected', reason: 'This folder overlaps one you already added.' };
     }
@@ -106,7 +111,7 @@ export class Library {
     const folders: Folder[] = this.store.folders().map((f) => ({
       id: f.id,
       path: f.path,
-      name: basename(f.path),
+      name: basename(f.path) || f.path,
       available: !this.unavailable.has(f.id),
       subfolders: f.subfolders,
     }));

@@ -31,7 +31,9 @@ export async function statIfPresent(path: string): Promise<BigIntStats | null> {
 export async function isContained(root: string, path: string): Promise<boolean> {
   try {
     const [realRoot, realParent] = await Promise.all([realpath(root), realpath(dirname(path))]);
-    return realRoot === root && (realParent === root || realParent.startsWith(root + sep));
+    // A network share's root already ends with a separator.
+    const below = root.endsWith(sep) ? root : root + sep;
+    return realRoot === root && (realParent === root || realParent.startsWith(below));
   } catch (error) {
     if (isMissing(error)) return false;
     throw error;
