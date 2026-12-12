@@ -19,25 +19,6 @@ pnpm dev          # start the app with hot reload
 pnpm dist:linux   # build apps/desktop/release/Sorta-<version>-x86_64.AppImage
 ```
 
-## Check
-
-```sh
-pnpm lint && pnpm typecheck && pnpm test
-pnpm build
-pnpm test:visual  # pixel comparison with the design prototype (needs Chrome)
-pnpm test:e2e     # drives the real app on a temporary folder (needs Chrome, gio; ffmpeg, python3 optional)
-```
-
-`pnpm design:sync` regenerates the CSS, icons and images after the prototype changes.
-
 ## Keys
 
 `←` Remove · `→` Keep · `Space` Skip · `Ctrl+Z` Undo · `Enter` Preview · `Esc` Close
-
-## Documents
-
-- [Product & technical spec](DataSweeper_Product_Spec.md) (Vietnamese)
-- [UI design prototype](design/new-design-4.4/Sorta_4.4_Dark_Glass_HD.html): the source of truth for UX/UI
-- [Architecture](docs/architecture.md)
-- [Open design questions](docs/design-requests.md) (Vietnamese)
-- [Working agreement](CLAUDE.md)
