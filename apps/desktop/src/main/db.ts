@@ -7,6 +7,8 @@ export interface ScannedFile extends FileIdentity {
   relativePath: string;
   name: string;
   modifiedMs: number;
+  /** Digest of everything below a subfolder; null for a file. */
+  tree: string | null;
 }
 
 export interface ItemRecord extends ScannedFile {
@@ -18,12 +20,17 @@ export interface ItemRecord extends ScannedFile {
 export interface FolderRecord {
   id: string;
   path: string;
+  subfolders: boolean;
 }
 
 export type OperationStatus = 'in_progress' | 'applied' | 'failed' | 'unknown';
 
 const SCHEMA = `
-  CREATE TABLE IF NOT EXISTS folders (id TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE);
+  CREATE TABLE IF NOT EXISTS folders (
+    id TEXT PRIMARY KEY,
+    path TEXT NOT NULL UNIQUE,
+    subfolders INTEGER NOT NULL DEFAULT 1
+  );
   CREATE TABLE IF NOT EXISTS items (
     id TEXT PRIMARY KEY,
     folder_id TEXT NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
@@ -36,7 +43,8 @@ const SCHEMA = `
     ino TEXT NOT NULL,
     dev TEXT NOT NULL,
     sha256 TEXT,
-    fingerprint TEXT
+    fingerprint TEXT,
+    tree TEXT
   );
   CREATE INDEX IF NOT EXISTS items_folder ON items(folder_id);
   CREATE TABLE IF NOT EXISTS decisions (item_id TEXT PRIMARY KEY, decision TEXT NOT NULL);
@@ -50,8 +58,14 @@ const SCHEMA = `
     error TEXT,
     updated_at INTEGER NOT NULL
   );
-  PRAGMA user_version = 1;
+  PRAGMA user_version = 2;
 `;
+
+/** Columns added after the first version of the database. */
+const ADDED_COLUMNS = [
+  ['folders', 'subfolders', 'INTEGER NOT NULL DEFAULT 1'],
+  ['items', 'tree', 'TEXT'],
+] as const;
 
 type Row = Record<string, string | number | null>;
 
@@ -67,6 +81,7 @@ const toRecord = (row: Row): ItemRecord => ({
   ino: row.ino as string,
   dev: row.dev as string,
   sha256: row.sha256 as string | null,
+  tree: row.tree as string | null,
 });
 
 export class Store {
@@ -76,6 +91,11 @@ export class Store {
     this.db = new DatabaseSync(path);
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     this.db.exec(SCHEMA);
+    for (const [table, column, type] of ADDED_COLUMNS) {
+      const columns = this.all(`PRAGMA table_info(${table})`);
+      if (columns.some((c) => c.name === column)) continue;
+      this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    }
   }
 
   close(): void {
@@ -99,13 +119,29 @@ export class Store {
   }
 
   folders(): FolderRecord[] {
-    return this.all('SELECT id, path FROM folders ORDER BY rowid') as unknown as FolderRecord[];
+    return this.all('SELECT id, path, subfolders FROM folders ORDER BY rowid').map((row) => ({
+      id: row.id as string,
+      path: row.path as string,
+      subfolders: row.subfolders === 1,
+    }));
   }
 
   addFolder(path: string): FolderRecord {
-    const folder = { id: randomUUID(), path };
+    const folder = { id: randomUUID(), path, subfolders: true };
     this.db.prepare('INSERT INTO folders (id, path) VALUES (?, ?)').run(folder.id, path);
     return folder;
+  }
+
+  setSubfolders(id: string, on: boolean): void {
+    this.db.prepare('UPDATE folders SET subfolders = ? WHERE id = ?').run(on ? 1 : 0, id);
+  }
+
+  /** Forgets a folder and every decision about its contents. Touches no file. */
+  removeFolder(id: string): void {
+    this.transaction(() => {
+      this.forget(this.items(id).map((item) => item.id));
+      this.db.prepare('DELETE FROM folders WHERE id = ?').run(id);
+    });
   }
 
   items(folderId?: string): ItemRecord[] {
@@ -127,11 +163,12 @@ export class Store {
       const known = new Map(this.items(folderId).map((item) => [item.path, item]));
       const insert = this.db.prepare(
         `INSERT INTO items (id, folder_id, path, relative_path, name, size, mtime_ns,
-           modified_ms, ino, dev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           modified_ms, ino, dev, tree) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
       const update = this.db.prepare(
         `UPDATE items SET size = ?, mtime_ns = ?, modified_ms = ?, ino = ?, dev = ?,
-           sha256 = ?, fingerprint = CASE WHEN ? THEN NULL ELSE fingerprint END WHERE id = ?`,
+           sha256 = ?, fingerprint = CASE WHEN ? THEN NULL ELSE fingerprint END, tree = ?
+         WHERE id = ?`,
       );
       const invalid: string[] = [];
       for (const file of files) {
@@ -148,13 +185,17 @@ export class Store {
             file.modifiedMs,
             file.ino,
             file.dev,
+            file.tree,
           );
           continue;
         }
         known.delete(file.path);
         // Device numbers may differ after a remount, so they do not mean "changed".
         const changed =
-          old.size !== file.size || old.mtimeNs !== file.mtimeNs || old.ino !== file.ino;
+          old.size !== file.size ||
+          old.mtimeNs !== file.mtimeNs ||
+          old.ino !== file.ino ||
+          old.tree !== file.tree;
         update.run(
           file.size,
           file.mtimeNs,
@@ -163,6 +204,7 @@ export class Store {
           file.dev,
           changed ? null : old.sha256,
           changed ? 1 : 0,
+          file.tree,
           old.id,
         );
         if (changed) invalid.push(old.id);
@@ -204,13 +246,17 @@ export class Store {
     });
   }
 
-  updateIdentity(id: string, identity: FileIdentity): void {
+  updateIdentity(id: string, identity: FileIdentity, tree: string | null = null): void {
     this.db
       .prepare(
-        `UPDATE items SET size = ?, mtime_ns = ?, ino = ?, dev = ?, sha256 = NULL,
+        `UPDATE items SET size = ?, mtime_ns = ?, ino = ?, dev = ?, tree = ?, sha256 = NULL,
            fingerprint = NULL WHERE id = ?`,
       )
-      .run(identity.size, identity.mtimeNs, identity.ino, identity.dev, id);
+      .run(identity.size, identity.mtimeNs, identity.ino, identity.dev, tree, id);
+  }
+
+  clearCache(): void {
+    this.db.exec('UPDATE items SET sha256 = NULL, fingerprint = NULL');
   }
 
   session(): SessionState {
@@ -269,11 +315,9 @@ export class Store {
     this.db.exec('DELETE FROM history');
   }
 
-  reset(): void {
-    this.db.exec(
-      `DELETE FROM folders; DELETE FROM decisions; DELETE FROM skipped_groups;
-       DELETE FROM history; DELETE FROM operations;`,
-    );
+  /** Starts over on the same folders. */
+  resetSession(): void {
+    this.db.exec(`DELETE FROM decisions; DELETE FROM skipped_groups; DELETE FROM history;`);
   }
 
   beginOperation(itemId: string, path: string): number {

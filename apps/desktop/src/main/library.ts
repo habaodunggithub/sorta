@@ -1,40 +1,75 @@
 import { realpath, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
-import { extensionOf, folderRejection, foldersOverlap, kindOfExtension } from '@sorta/core';
-import type { AddFolderResult, Folder, Snapshot } from '../shared/api';
-import type { FolderRecord, ItemRecord, ScannedFile, Store } from './db';
-import { scanFolder } from './scanner';
+import {
+  extensionOf,
+  folderRejection,
+  foldersOverlap,
+  kindOfExtension,
+  type DataItem,
+} from '@sorta/core';
+import type { AddFolderResult, Folder, ScanProgress, Snapshot } from '../shared/api';
+import type { FolderRecord, ItemRecord, Store } from './db';
+import { countFiles, scanFolder } from './scanner';
 
-const PROGRESS_STEP = 200;
+const PROGRESS_STEP = 100;
 
 export class Library {
   private readonly unavailable = new Set<string>();
+  private abort?: AbortController;
 
   constructor(
     private readonly store: Store,
-    private readonly onProgress: (found: number) => void = () => {},
+    private readonly onProgress: (progress: ScanProgress) => void = () => {},
   ) {}
 
-  private async scan(folder: FolderRecord): Promise<void> {
-    const files: ScannedFile[] = [];
+  /** Stops the running scan. Folders not finished keep what was known about them. */
+  cancel(): void {
+    this.abort?.abort();
+  }
+
+  /** false when the scan was cancelled. */
+  private async scan(folders: FolderRecord[]): Promise<boolean> {
+    this.abort?.abort();
+    const abort = (this.abort = new AbortController());
+    const { signal } = abort;
+    try {
+      let total = 0;
+      for (const folder of folders) total += await countFiles(folder.path, signal);
+      let found = 0;
+      const onFile = () => {
+        found += 1;
+        if (found % PROGRESS_STEP === 0) this.onProgress({ found, total });
+      };
+      this.onProgress({ found, total });
+      for (const folder of folders) await this.scanOne(folder, { signal, onFile });
+      return true;
+    } catch (error) {
+      if (signal.aborted) return false;
+      throw error;
+    }
+  }
+
+  private async scanOne(
+    folder: FolderRecord,
+    options: { signal: AbortSignal; onFile: () => void },
+  ): Promise<void> {
     try {
       // A root replaced by a link must not redirect the scan somewhere else.
       if ((await realpath(folder.path)) !== folder.path) throw new Error('moved');
-      for await (const file of scanFolder(folder.path)) {
-        files.push(file);
-        if (files.length % PROGRESS_STEP === 0) this.onProgress(files.length);
-      }
-    } catch {
+      const files = await scanFolder(folder.path, options);
+      this.unavailable.delete(folder.id);
+      this.store.syncFolder(folder.id, files);
+    } catch (error) {
+      if (options.signal.aborted) throw error;
       // Keep the old rows and decisions: the drive may simply be unplugged.
       this.unavailable.add(folder.id);
-      return;
     }
-    this.unavailable.delete(folder.id);
-    this.store.syncFolder(folder.id, files);
   }
 
-  async rescan(): Promise<Snapshot> {
-    for (const folder of this.store.folders()) await this.scan(folder);
+  /** Scans one folder again, or all of them. */
+  async rescan(folderId?: string): Promise<Snapshot> {
+    const folders = this.store.folders().filter((f) => !folderId || f.id === folderId);
+    await this.scan(folders);
     return this.snapshot();
   }
 
@@ -54,8 +89,17 @@ export class Library {
       return { status: 'rejected', reason: 'This folder overlaps one you already added.' };
     }
     const folder = this.store.addFolder(path);
-    await this.scan(folder);
+    if (!(await this.scan([folder]))) {
+      this.store.removeFolder(folder.id);
+      return { status: 'cancelled' };
+    }
     return { status: 'added', folderId: folder.id, snapshot: this.snapshot() };
+  }
+
+  removeFolder(id: string): Snapshot {
+    this.store.removeFolder(id);
+    this.unavailable.delete(id);
+    return this.snapshot();
   }
 
   snapshot(): Snapshot {
@@ -64,6 +108,7 @@ export class Library {
       path: f.path,
       name: basename(f.path),
       available: !this.unavailable.has(f.id),
+      subfolders: f.subfolders,
     }));
     const items = this.store
       .items()
@@ -73,14 +118,15 @@ export class Library {
   }
 }
 
-function toDataItem(record: ItemRecord) {
-  const ext = extensionOf(record.name);
+function toDataItem(record: ItemRecord): DataItem {
+  const directory = record.tree !== null;
+  const ext = directory ? '' : extensionOf(record.name);
   return {
     id: record.id,
     folderId: record.folderId,
     name: record.name,
     ext,
-    kind: kindOfExtension(ext),
+    kind: directory ? 'folder' : kindOfExtension(ext),
     size: record.size,
     modifiedMs: record.modifiedMs,
     relativePath: record.relativePath,

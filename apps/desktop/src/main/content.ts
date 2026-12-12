@@ -34,7 +34,7 @@ export async function exactDuplicates(store: Store, ids: readonly string[]): Pro
   const bySize = new Map<number, string[]>();
   for (const id of ids) {
     const item = store.item(id);
-    if (!item || item.size === 0) continue;
+    if (!item || item.tree !== null || item.size === 0) continue;
     bySize.set(item.size, [...(bySize.get(item.size) ?? []), id]);
   }
   const byHash = new Map<string, string[]>();

@@ -1,13 +1,15 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } from 'electron';
-import type { Batch, ImageFingerprint } from '@sorta/core';
-import type { AddFolderResult, RemovalReport } from '../shared/api';
+import { extensionOf, type Batch, type ImageFingerprint } from '@sorta/core';
+import type { AddFolderResult, Listing, RemovalReport } from '../shared/api';
 import { exactDuplicates, readText } from './content';
 import { Store } from './db';
+import { listFolder, listZip } from './inspect';
 import { Library } from './library';
+import { isRunnable, locateItem } from './open';
 import { APP_ORIGIN, handleProtocol, registerScheme } from './protocol';
-import { reconcileOperations, removeToTrash } from './removal';
+import { preflight, reconcileOperations, removeToTrash } from './removal';
 
 const devUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'];
 let window: BrowserWindow | null = null;
@@ -47,25 +49,40 @@ function registerIpc(store: Store, library: Library): void {
     });
   };
 
-  handle('load', () => library.rescan());
-  handle('add-folder', async (): Promise<AddFolderResult> => {
+  const chooseFolder = async (title: string, filters?: Electron.FileFilter[]) => {
     const picked = await dialog.showOpenDialog(window!, {
-      title: 'Choose folder',
-      properties: ['openDirectory'],
+      title,
+      filters,
+      properties: [filters ? 'openFile' : 'openDirectory'],
     });
-    const path = picked.filePaths[0];
-    return picked.canceled || !path ? { status: 'cancelled' } : library.addFolder(path);
+    return picked.canceled ? undefined : picked.filePaths[0];
+  };
+
+  handle('load', (folderId?: string) => library.rescan(folderId));
+  handle('cancel-scan', () => library.cancel());
+  handle('add-folder', async (): Promise<AddFolderResult> => {
+    const path = await chooseFolder('Choose folder');
+    return path ? library.addFolder(path) : { status: 'cancelled' };
   });
   handle('add-path', (path: string) => library.addFolder(path));
+  handle('remove-folder', (id: string) => library.removeFolder(id));
+  handle('set-subfolders', (id: string, on: boolean) => store.setSubfolders(id, on));
   handle('commit', (batch: Batch) => store.commit(batch));
   handle('undo', () => store.undo());
-  handle('reset', () => {
-    store.reset();
+  handle('reset-session', () => {
+    store.resetSession();
     return library.snapshot();
   });
+  handle('clear-cache', () => store.clearCache());
+  handle('preflight', (ids: string[]) => preflight(store, ids));
   handle('confirm-removal', async (ids: string[]): Promise<RemovalReport> => {
-    const counts = await removeToTrash(store, ids, (path) => shell.trashItem(path));
-    return { ...counts, snapshot: library.snapshot() };
+    const results = await removeToTrash(
+      store,
+      ids,
+      (path) => shell.trashItem(path),
+      (done, total) => window?.webContents.send('sorta:removal-progress', done, total),
+    );
+    return { results, snapshot: library.snapshot() };
   });
   handle('open-trash', () =>
     shell.openExternal('trash:///').then(
@@ -73,6 +90,33 @@ function registerIpc(store: Store, library: Library): void {
       () => false,
     ),
   );
+  handle('show-in-folder', async (id: string) => {
+    const item = await locateItem(store, id);
+    if (item) shell.showItemInFolder(item.path);
+    return !!item;
+  });
+  handle('open-external', async (id: string): Promise<string | null> => {
+    const item = await locateItem(store, id);
+    if (!item) return 'This file is no longer there';
+    if (item.tree === null && (await isRunnable(item.path))) {
+      return 'Sorta does not run programs. Use Show in folder.';
+    }
+    return (await shell.openPath(item.path)) ? 'No application could open this file' : null;
+  });
+  handle('inspect-item', async (id: string): Promise<Listing | null> => {
+    const item = await locateItem(store, id);
+    if (!item) return null;
+    if (item.tree !== null) return listFolder(item.path);
+    return extensionOf(item.name) === 'zip' ? listZip(item.path) : null;
+  });
+  handle('inspect-pick', async (type: Listing['type']): Promise<Listing | null> => {
+    const path =
+      type === 'zip'
+        ? await chooseFolder('Open ZIP', [{ name: 'ZIP archive', extensions: ['zip'] }])
+        : await chooseFolder('Open folder');
+    if (!path) return null;
+    return type === 'zip' ? listZip(path) : listFolder(path);
+  });
   handle('read-text', (id: string) => readText(store, id));
   handle('exact-duplicates', (ids: string[]) => exactDuplicates(store, ids));
   handle('fingerprints', (ids: string[]) =>
@@ -94,8 +138,8 @@ async function start(): Promise<void> {
   mkdirSync(data, { recursive: true });
   const store = new Store(join(data, 'sorta.db'));
   await reconcileOperations(store);
-  const library = new Library(store, (found) =>
-    window?.webContents.send('sorta:scan-progress', found),
+  const library = new Library(store, (progress) =>
+    window?.webContents.send('sorta:scan-progress', progress),
   );
 
   Menu.setApplicationMenu(null);
