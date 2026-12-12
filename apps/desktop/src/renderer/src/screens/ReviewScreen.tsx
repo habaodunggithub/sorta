@@ -1,17 +1,36 @@
-import { formatSize, type DataItem } from '@sorta/core';
+import { formatSize, type DataItem, type KindFilter } from '@sorta/core';
+import { Primary, Secondary } from '../components/Buttons';
 import { Empty } from '../components/Empty';
 import { Hero } from '../components/Hero';
 import { Icon } from '../components/Icon';
+import { TypePicker } from '../components/TypePicker';
 
 interface Props {
+  /** Everything marked Remove. */
   pending: DataItem[];
+  /** The part of `pending` that passes the filters of this screen. */
+  shown: DataItem[];
+  bytes: number;
+  selected: ReadonlySet<string>;
+  kind: KindFilter;
+  folderName: string;
   trashedCount: number;
+  hasResults: boolean;
   busy: boolean;
   sourceName: (item: DataItem) => string;
-  onRestore: (item: DataItem) => void;
+  warning: (item: DataItem) => string | null;
+  onKind: (kind: KindFilter) => void;
+  onFolders: () => void;
+  onSelect: (id: string, on: boolean) => void;
+  onSelectAll: () => void;
+  onUnmarkSelected: () => void;
+  onUnmark: (item: DataItem) => void;
+  onCancelPlan: () => void;
+  onOpen: (item: DataItem) => void;
   onBack: () => void;
   onConfirm: () => void;
   onOpenTrash: () => void;
+  onResults: () => void;
 }
 
 function Thumbnail({ item }: { item: DataItem }) {
@@ -23,13 +42,13 @@ function Thumbnail({ item }: { item: DataItem }) {
   }
   return (
     <span className="filemini">
-      <Icon name="file" />
+      <Icon name={item.kind === 'folder' ? 'folder' : 'file'} />
     </span>
   );
 }
 
-export function ReviewScreen({ pending, trashedCount, busy, sourceName, ...actions }: Props) {
-  const bytes = pending.reduce((sum, item) => sum + item.size, 0);
+export function ReviewScreen(props: Props) {
+  const { pending, shown, selected } = props;
   return (
     <>
       <Hero
@@ -40,55 +59,67 @@ export function ReviewScreen({ pending, trashedCount, busy, sourceName, ...actio
       />
       {pending.length ? (
         <>
-          <div className={pending.length > 100 ? 'reviewlist long' : 'reviewlist'}>
-            {pending.map((item) => (
-              <div key={item.id} className="reviewrow" title={item.relativePath}>
-                <Thumbnail item={item} />
-                <div>
-                  <strong>{item.name}</strong>
-                  <small>
-                    {formatSize(item.size)} · {sourceName(item)}
-                  </small>
+          <div className="review-tools">
+            <TypePicker value={props.kind} onChange={props.onKind} />
+            <Secondary onClick={props.onFolders}>
+              {props.folderName} <Icon name="chev" />
+            </Secondary>
+            <Secondary onClick={props.onSelectAll}>Select all</Secondary>
+            <Secondary onClick={props.onUnmarkSelected}>Unmark ({selected.size})</Secondary>
+            <Secondary onClick={props.onCancelPlan}>Cancel plan</Secondary>
+          </div>
+          <div className={shown.length > 100 ? 'reviewlist long' : 'reviewlist'}>
+            {shown.map((item) => {
+              const warning = props.warning(item);
+              return (
+                <div key={item.id} className="reviewrow" title={item.relativePath}>
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${item.name}`}
+                    checked={selected.has(item.id)}
+                    onChange={(e) => props.onSelect(item.id, e.target.checked)}
+                  />
+                  <button className="review-open" onClick={() => props.onOpen(item)}>
+                    <Thumbnail item={item} />
+                    <div>
+                      <strong>{item.name}</strong>
+                      <small>
+                        {[formatSize(item.size), props.sourceName(item), warning]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </small>
+                    </div>
+                  </button>
+                  <button
+                    className="iconbtn"
+                    title="Unmark"
+                    aria-label={`Unmark ${item.name}`}
+                    onClick={() => props.onUnmark(item)}
+                  >
+                    <Icon name="undo" />
+                  </button>
                 </div>
-                <button
-                  className="iconbtn"
-                  title="Restore to queue"
-                  aria-label={`Restore ${item.name} to queue`}
-                  onClick={() => actions.onRestore(item)}
-                >
-                  <Icon name="undo" />
-                </button>
-              </div>
-            ))}
+              );
+            })}
+            {!shown.length && <p style={{ padding: 20 }}>No matching files in this filter.</p>}
           </div>
           <div className="actions">
-            <button className="act" onClick={actions.onBack}>
-              Back to Swipe
-            </button>
-            <button className="act keep" onClick={actions.onConfirm} disabled={busy}>
+            <Secondary onClick={props.onBack}>Back to Swipe</Secondary>
+            <button className="act keep" onClick={props.onConfirm} disabled={props.busy}>
               <Icon name="review" /> Confirm ({pending.length})
             </button>
           </div>
-          <div className="hint">{formatSize(bytes)} marked for removal · Estimated</div>
+          <div className="hint">{formatSize(props.bytes)} marked for removal · estimated</div>
         </>
       ) : (
         <Empty
           icon="shield"
           title="Nothing to remove."
-          text={
-            trashedCount
-              ? `${trashedCount} files moved to Trash.`
-              : 'Mark files for removal in Swipe or Similar.'
-          }
+          text="Mark files for removal in Swipe or Similar."
         >
-          <button className="primary" onClick={actions.onBack}>
-            Continue sweeping
-          </button>
-          {trashedCount > 0 && (
-            <button className="linkbtn" onClick={actions.onOpenTrash}>
-              Open Trash
-            </button>
-          )}
+          <Primary onClick={props.onBack}>Continue sweeping</Primary>
+          {props.trashedCount > 0 && <Secondary onClick={props.onOpenTrash}>Open Trash</Secondary>}
+          {props.hasResults && <Secondary onClick={props.onResults}>View last result</Secondary>}
         </Empty>
       )}
     </>

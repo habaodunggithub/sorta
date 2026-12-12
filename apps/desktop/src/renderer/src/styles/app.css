@@ -1,5 +1,5 @@
 /*
- * Only what a desktop window needs on top of design/meadow.css.
+ * Only what a desktop window and real files need on top of design/meadow.css.
  * Visual styling belongs to the design file.
  */
 body {
@@ -14,25 +14,23 @@ body {
   user-select: none;
 }
 
-/* The prototype shows the app as a card on a page; here the window is the card. */
-.app {
+/* The prototype sits under its own toolbar; here the window is the whole app. */
+.app:not(.mobile) {
   min-height: 100vh;
-  border-radius: 0;
-  box-shadow: none;
 }
 
-/* Keep the scene, dialogs and messages in the window while long lists scroll. */
+/* Keep the scene and messages in the window while long lists scroll. */
 .app::before,
 .app::after,
-.app .overlay,
 .app .toast {
   position: fixed;
 }
 
-/* Only long lists: containment changes how text is rasterised. */
-.reviewlist.long .reviewrow {
+/* Long review lists: skip rows that are off screen, without squashing them. */
+.app.meadow .reviewlist.long .reviewrow {
+  flex-shrink: 0;
   content-visibility: auto;
-  contain-intrinsic-size: auto 65px;
+  contain-intrinsic-size: auto 73px;
 }
 
 /* Real files: the same frames the design uses for its sample images. */
@@ -41,23 +39,16 @@ body {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   pointer-events: none;
 }
 
 .preview audio {
-  width: 90%;
+  width: min(90%, 420px);
 }
 
-.modal .preview img,
 .modal .preview video {
-  object-fit: contain;
   pointer-events: auto;
-}
-
-.modal .txtpreview,
-.modal .pdfpages {
-  overflow: auto;
 }
 
 .txtpreview {
@@ -73,20 +64,6 @@ body {
   width: 100%;
 }
 
-.pdfpages {
-  position: absolute;
-  inset: 0;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.pdfpages canvas {
-  width: 100%;
-  border-radius: 6px;
-}
-
 .reviewrow video {
   width: 45px;
   height: 40px;
@@ -98,10 +75,21 @@ body {
 .similarcard .thumbfallback {
   display: flex;
   width: 100%;
-  height: 115px;
-  object-fit: cover;
+  height: clamp(115px, calc((100vh - 415px) / 2), 340px);
+  object-fit: contain;
   border-radius: 16px;
   align-items: center;
   justify-content: center;
   background: var(--soft);
+}
+
+.similarcard.media-sim video {
+  height: auto;
+  aspect-ratio: var(--media-ratio, 1.5);
+}
+
+/* File names and paths can be long and unbroken. */
+.preview-meta .demo-label,
+.result-row b:first-child {
+  overflow-wrap: anywhere;
 }
