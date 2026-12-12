@@ -31,11 +31,17 @@ class Trash(
     private val resolver = context.contentResolver
 
     /** A file's record in the media library; only a record can be moved to Trash. */
-    private class Record(val uri: Uri, val media: Boolean)
+    private class Record(
+        /** What the Trash request or update is made for. */
+        val uri: Uri,
+        /** Where the record can be read: a document's grant covers this one only. */
+        val readable: Uri,
+        val media: Boolean,
+    )
 
     private fun record(entry: Entry): Record? {
         if (entry.library) {
-            return Record(entry.uri, entry.mediaType != FileColumns.MEDIA_TYPE_NONE)
+            return Record(entry.uri, entry.uri, entry.mediaType != FileColumns.MEDIA_TYPE_NONE)
         }
         // A document in a picked folder: find what the library calls it.
         val found = runCatching { MediaStore.getMediaUri(context, entry.uri) }.getOrNull()
@@ -44,10 +50,10 @@ class Trash(
             FileColumns.MEDIA_TYPE_IMAGE -> MediaStore.Images.Media.getContentUri(entry.volume)
             FileColumns.MEDIA_TYPE_VIDEO -> MediaStore.Video.Media.getContentUri(entry.volume)
             FileColumns.MEDIA_TYPE_AUDIO -> MediaStore.Audio.Media.getContentUri(entry.volume)
-            else -> return Record(found, media = false)
+            else -> return Record(found, found, media = false)
         }
         val id = ContentUris.parseId(found)
-        return Record(ContentUris.withAppendedId(collection, id), media = true)
+        return Record(ContentUris.withAppendedId(collection, id), found, media = true)
     }
 
     private fun find(entry: Entry?): Record? = entry?.let { runCatching { record(it) }.getOrNull() }
@@ -70,7 +76,7 @@ class Trash(
         return result
     }
 
-    private class Ready(val id: String, val uri: Uri, val path: String?)
+    private class Ready(val id: String, val uri: Uri, val readable: Uri, val path: String?)
 
     /** Each item: {id, expected identity, folder it must still be inside}. */
     fun trash(items: JSONArray, onProgress: (Int, Int) -> Unit): JSONArray {
@@ -101,7 +107,7 @@ class Trash(
             }
             val record = find(entry)
             // A document and its library record must be the same file.
-            if (record == null || (!entry.library && sizeOf(record.uri) != current.size)) {
+            if (record == null || (!entry.library && sizeOf(record.readable) != current.size)) {
                 report(id, "unsupported")
                 return null
             }
@@ -109,7 +115,7 @@ class Trash(
                 report(id, "access")
                 return null
             }
-            return Ready(id, record.uri, pathOf(record.uri))
+            return Ready(id, record.uri, record.readable, pathOf(record.readable))
         }
 
         val all = (0 until items.length()).map { items.getJSONObject(it) }
@@ -184,7 +190,7 @@ class Trash(
 
     /** True only when the library says so and the file is no longer at its old place. */
     private fun isTrashed(file: Ready): Boolean {
-        val marked = runCatching { query(file.uri, MediaStore.MediaColumns.IS_TRASHED) == "1" }
+        val marked = runCatching { query(file.readable, MediaStore.MediaColumns.IS_TRASHED) == "1" }
             .getOrDefault(false)
         val gone = file.path != null && runCatching { Os.stat(file.path) }.isFailure
         return marked && (file.path == null || gone)
