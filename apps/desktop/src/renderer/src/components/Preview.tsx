@@ -158,12 +158,12 @@ function useText(id: string) {
   return text;
 }
 
-export function Text({ item }: { item: DataItem }) {
+function Text({ item }: { item: DataItem }) {
   return <div className="txtpreview">{useText(item.id)}</div>;
 }
 
 /** The design's document page, with the real text where it can be extracted. */
-export function DocumentPage({ item }: { item: DataItem }) {
+function DocumentPage({ item }: { item: DataItem }) {
   const text = useText(item.id);
   return (
     <div className="docpreview">

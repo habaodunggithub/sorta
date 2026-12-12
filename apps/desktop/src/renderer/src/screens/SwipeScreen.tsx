@@ -11,7 +11,7 @@ import { Empty } from '../components/Empty';
 import { Hero } from '../components/Hero';
 import { Icon } from '../components/Icon';
 import { SummaryGrid } from '../components/SummaryGrid';
-import { SwipeCard } from '../components/SwipeCard';
+import { SwipeDeck } from '../components/SwipeCard';
 
 interface Props {
   items: DataItem[];
@@ -86,13 +86,12 @@ export function SwipeScreen(props: Props) {
       <div className="progress">
         <i style={{ width: `${(done / items.length) * 100}%` }} />
       </div>
-      <SwipeCard
-        key={current.id}
-        item={current}
+      <SwipeDeck
+        current={current}
         next={items.filter((item) => !decisions[item.id])[1]}
-        source={props.sourceName(current)}
+        sourceName={props.sourceName}
         onDecide={onDecide}
-        onOpen={() => props.onOpen(current)}
+        onOpen={props.onOpen}
       />
       <div className="actions">
         <button className="act remove" onClick={() => onDecide('remove')}>
