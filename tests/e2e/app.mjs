@@ -90,8 +90,8 @@ async function createFixtures() {
   optional(
     'ffmpeg',
     [
-      ...source('testsrc=duration=6:size=360x640:rate=30'),
-      ...source('sine=duration=6'),
+      ...source('testsrc=duration=20:size=360x640:rate=30'),
+      ...source('sine=duration=20'),
       ...['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest'],
       join(library, 'iphone.mov'),
     ],
@@ -286,22 +286,56 @@ try {
     const video = page.locator('.filecard video');
     await page.waitForFunction(() => document.querySelector('.filecard video')?.videoWidth > 0);
     await shot(page, 'video-poster');
+    const frame = await page.locator('.filecard > .preview').boundingBox();
+    const bar = await page.locator('.filecard .videobar').boundingBox();
+    assert.ok(bar.y >= frame.y + frame.height, 'the controls are below the picture');
+    const at = () => video.evaluate((v) => v.currentTime);
+    const paused = () => video.evaluate((v) => v.paused);
+
     await press(page, 'Play video');
     await page.waitForTimeout(1500);
     const state = await video.evaluate((v) => [v.paused, v.muted, v.currentTime > 0.8]);
     assert.deepEqual(state, [false, false, true], 'the video plays, with sound');
-    // Dragging on a playing video must not decide anything.
-    const box = await video.boundingBox();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3);
+    await shot(page, 'video-playing');
+    await press(page, 'Pause video');
+    assert.equal(await paused(), true);
+    // The signs sit in the middle of their button.
+    const button = await page.locator('.videobar .play').boundingBox();
+    const sign = await page.locator('.videobar .play path').boundingBox();
+    const offset = sign.x + sign.width / 2 - (button.x + button.width / 2);
+    assert.ok(Math.abs(offset) <= 2, `the triangle is ${offset}px off centre`);
+
+    const before = await at();
+    await press(page, 'Forward 5 seconds');
+    assert.ok(Math.abs((await at()) - before - 5) < 0.3);
+    await press(page, 'Back 5 seconds');
+    assert.ok(Math.abs((await at()) - before) < 0.3);
+    await press(page, 'Back 5 seconds');
+    assert.equal(await at(), 0);
+    await press(page, 'Mute');
+    await press(page, 'Play video');
+    assert.equal(await video.evaluate((v) => v.muted), true);
+    await press(page, 'Pause video');
+    await press(page, 'Unmute');
+
+    // Dragging the time line seeks, and must not decide anything.
+    const line = await page.locator('.videoseek input').boundingBox();
+    await page.mouse.move(line.x + 4, line.y + line.height / 2);
     await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2 + 300, box.y + box.height / 3, { steps: 5 });
+    await page.mouse.move(line.x + line.width * 0.75, line.y + line.height / 2, { steps: 8 });
     await page.mouse.up();
+    assert.ok((await at()) > 10, 'the time line seeks');
     assert.equal(await heading(page), 'iphone.mov');
     assert.equal(await stat(page, 'Kept'), 0);
-    await shot(page, 'video-playing');
+    // Opening the detail view silences the card behind it.
+    await press(page, 'Play video');
     await press(page, 'Open preview');
     await page.locator('.preview-modal video').waitFor();
-    await press(page, 'Play video');
+    assert.equal(await paused(), true);
+    await page.getByRole('dialog').getByRole('button', { name: 'Play video' }).click();
+    await page.waitForTimeout(600);
+    const inDialog = await page.locator('.preview-modal video').evaluate((v) => v.currentTime);
+    assert.ok(inDialog > 0.2, 'and plays there');
     await shot(page, 'video-detail');
     await close(page);
     await undoSkips(page);

@@ -54,6 +54,11 @@ const prototypeFrame = `
   .app::before, .app::after, .app .toast { position: fixed !important; }
 `;
 
+// What the owner changed in the design is applied to both sides.
+const sources = join(root, 'apps/desktop/src/renderer/src');
+const ownerStyles = readFileSync(join(sources, 'styles/owner.css'), 'utf8');
+const ownIcons = JSON.parse(readFileSync(join(sources, 'components/ownIcons.json'), 'utf8'));
+
 const click = (selector) => (page) => page.click(selector);
 const nav = (label) => click(`.nav button:has-text("${label}")`);
 const button = (label) => click(`button:has-text("${label}")`);
@@ -190,7 +195,19 @@ for (const scenario of scenarios) {
   try {
     const prototype = await context.newPage();
     await prototype.goto(pathToFileURL(designFile).href);
-    await prototype.addStyleTag({ content: prototypeFrame });
+    await prototype.addStyleTag({ content: prototypeFrame + ownerStyles });
+    await prototype.evaluate((icon) => {
+      // The prototype redraws the sidebar on every change, so keep replacing its icon.
+      const swap = () => {
+        const svg = document.querySelector('.filtersbtn svg');
+        if (svg && !svg.dataset.own) {
+          svg.dataset.own = '1';
+          svg.innerHTML = icon;
+        }
+      };
+      new MutationObserver(swap).observe(document.body, { childList: true, subtree: true });
+      swap();
+    }, ownIcons.sliders);
     const expected = await capture(
       prototype,
       scenario.prototypeSteps ?? scenario.steps,
