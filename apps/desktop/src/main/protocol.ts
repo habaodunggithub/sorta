@@ -13,6 +13,7 @@ const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
   '.mjs': 'text/javascript',
+  '.wasm': 'application/wasm',
   '.css': 'text/css',
   '.woff2': 'font/woff2',
   '.jpg': 'image/jpeg',
@@ -38,6 +39,8 @@ const CONTENT_TYPES: Record<string, string> = {
 
 const PAGE_CSP = [
   "default-src 'self'",
+  // WebAssembly image codecs used by pdf.js.
+  "script-src 'self' 'wasm-unsafe-eval'",
   "img-src 'self' blob: data:",
   "media-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",

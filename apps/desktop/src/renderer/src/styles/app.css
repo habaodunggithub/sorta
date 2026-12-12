@@ -1,0 +1,107 @@
+/*
+ * Only what a desktop window needs on top of design/meadow.css.
+ * Visual styling belongs to the design file.
+ */
+body {
+  font-family:
+    'Inter Variable',
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  background: #e6ebdf;
+  user-select: none;
+}
+
+/* The prototype shows the app as a card on a page; here the window is the card. */
+.app {
+  min-height: 100vh;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Keep the scene, dialogs and messages in the window while long lists scroll. */
+.app::before,
+.app::after,
+.app .overlay,
+.app .toast {
+  position: fixed;
+}
+
+/* Only long lists: containment changes how text is rasterised. */
+.reviewlist.long .reviewrow {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 65px;
+}
+
+/* Real files: the same frames the design uses for its sample images. */
+.preview video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.preview audio {
+  width: 90%;
+}
+
+.modal .preview img,
+.modal .preview video {
+  object-fit: contain;
+  pointer-events: auto;
+}
+
+.modal .txtpreview,
+.modal .pdfpages {
+  overflow: auto;
+}
+
+.txtpreview {
+  text-align: left;
+}
+
+.docpreview.pdfpage {
+  padding: 0;
+}
+
+.docpreview canvas {
+  display: block;
+  width: 100%;
+}
+
+.pdfpages {
+  position: absolute;
+  inset: 0;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pdfpages canvas {
+  width: 100%;
+  border-radius: 6px;
+}
+
+.reviewrow video {
+  width: 45px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.similarcard video,
+.similarcard .thumbfallback {
+  display: flex;
+  width: 100%;
+  height: 115px;
+  object-fit: cover;
+  border-radius: 16px;
+  align-items: center;
+  justify-content: center;
+  background: var(--soft);
+}
