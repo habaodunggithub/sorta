@@ -1,0 +1,117 @@
+/*
+ * Only what a desktop window and real files need on top of design/meadow.css.
+ * Visual styling belongs to the design file.
+ */
+body {
+  font-family:
+    'Inter Variable',
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  background: #e6ebdf;
+  user-select: none;
+}
+
+/* The prototype sits under its own toolbar; here the window is the whole app. */
+.app:not(.mobile) {
+  min-height: 100vh;
+}
+
+/* Keep the scene and messages in the window while long lists scroll. */
+.app::before,
+.app::after,
+.app .toast {
+  position: fixed;
+}
+
+/* Long review lists: skip rows that are off screen, without squashing them. */
+.app.meadow .reviewlist.long .reviewrow {
+  flex-shrink: 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 73px;
+}
+
+/* Real files: the same frames the design uses for its sample images. */
+.preview video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  /* The video is drawn on its own layer, which the frame's corners do not clip. */
+  border-radius: inherit;
+}
+
+/* A tall video makes a narrow card; its buttons still need room for their labels. */
+.app.meadow .deck.media-deck + .actions {
+  min-width: min(100%, 340px);
+}
+
+.preview audio {
+  width: min(90%, 420px);
+}
+
+.txtpreview {
+  text-align: left;
+}
+
+.docpreview.pdfpage {
+  padding: 0;
+}
+
+.docpreview canvas {
+  display: block;
+  width: 100%;
+}
+
+/*
+ * The page is redrawn larger instead of being stretched: the box grows up to the
+ * frame, then the page scrolls inside it.
+ */
+.app.meadow .preview-modal .docpreview.pdfpage {
+  transform: none;
+  width: min(96%, calc(var(--zoom, 1) * min(80%, 620px)));
+  max-width: 96%;
+  cursor: grab;
+}
+
+.app.meadow .preview-modal .docpreview.pdfpage:active {
+  cursor: grabbing;
+}
+
+.preview-modal .docpreview.pdfpage canvas {
+  margin-inline: auto;
+}
+
+.reviewrow video {
+  width: 45px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.similarcard video,
+.similarcard .thumbfallback {
+  display: flex;
+  width: 100%;
+  height: clamp(115px, calc((100vh - 415px) / 2), 340px);
+  object-fit: contain;
+  border-radius: 16px;
+  align-items: center;
+  justify-content: center;
+  background: var(--soft);
+}
+
+.similarcard.media-sim video {
+  height: auto;
+  aspect-ratio: var(--media-ratio, 1.5);
+}
+
+/* File names and paths can be long and unbroken. */
+.preview-meta .demo-label,
+.result-row b:first-child {
+  overflow-wrap: anywhere;
+}

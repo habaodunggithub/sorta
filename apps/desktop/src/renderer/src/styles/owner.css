@@ -1,0 +1,445 @@
+/*
+ * Changes to design 4.4 asked for by the owner. The visual comparison applies
+ * this file to the prototype as well, so everything else must still match.
+ */
+
+/* No stacked cards drawn under the top one, and no room kept for them. */
+.app.meadow .deck {
+  padding-bottom: 0;
+}
+
+.app.meadow .deck::before,
+.app.meadow .deck::after {
+  display: none;
+}
+
+/*
+ * Dragging: the card stays inside the window and above the side panels, as clear
+ * as at rest, and the next file comes forward from underneath.
+ */
+.app.meadow:not(.mobile) {
+  overflow: clip;
+}
+
+.app.meadow .filecard {
+  transition:
+    transform 0.3s cubic-bezier(0.22, 0.9, 0.3, 1),
+    opacity 0.3s ease-out;
+}
+
+.app.meadow .filecard.dragging {
+  transition: none;
+}
+
+.app.meadow .filecard:is(.dragging, .leaving) {
+  z-index: 25;
+}
+
+.app.meadow .filecard.leaving {
+  transition: transform 0.26s cubic-bezier(0.4, 0, 0.7, 0.4);
+}
+
+/*
+ * The next card, at its own size, shrunk behind the top one. It is painted while
+ * the top card moves away and grows into place.
+ */
+.app.meadow .deck .filecard.under {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--own, 100%);
+  margin-left: calc(var(--own, 100%) / -2);
+  visibility: hidden;
+  opacity: 0.5;
+  pointer-events: none;
+  transform: scale(
+    calc(var(--under-scale, 0.9) + (1 - var(--under-scale, 0.9)) * var(--reveal, 0))
+  );
+}
+
+.app.meadow .deck.revealing .filecard.under {
+  visibility: visible;
+  opacity: calc(0.5 + var(--reveal, 0) * 1.5);
+}
+
+/* Following the pointer: only smooth out its steps. */
+.app.meadow .deck.tracking .filecard.under {
+  transition:
+    transform 0.08s linear,
+    opacity 0.08s linear;
+}
+
+/*
+ * Remove, Undo and Keep stay in one place at the bottom, at one width, whatever
+ * the size of the card above them.
+ */
+.app.meadow:not(.mobile):has(.deck) {
+  height: 100vh;
+}
+
+.app.meadow:not(.mobile):has(.deck) .shell {
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.app.meadow:not(.mobile):has(.deck) .main {
+  align-self: stretch;
+  /* The design's automatic margins would keep the column only as tall as its content. */
+  margin-block: 0;
+  min-height: 0;
+}
+
+.app.meadow:not(.mobile) .main > .deck {
+  flex: none;
+  margin-bottom: 12px;
+}
+
+.app.meadow:not(.mobile) .main > .deck + .actions {
+  flex: none;
+  align-self: center;
+  width: min(100%, 520px);
+  max-width: 100%;
+  margin-top: auto;
+}
+
+.app.meadow:not(.mobile) .main > .hint {
+  flex: none;
+}
+
+/* A card sized to its picture pushed the page a few pixels past the window. */
+.app.meadow:not(.mobile) .shell {
+  padding-bottom: 8px;
+}
+
+/* Source and filter buttons: clear of the rounded edge, arrows lined up. */
+.app.meadow .sourcebox .sourcebtn {
+  padding: 9px 13px;
+  white-space: nowrap;
+}
+
+.app.meadow .sourcebox .sourcebtn > .svgicon:last-child {
+  margin-left: auto;
+}
+
+@media (max-width: 1100px) {
+  .app.meadow .sourcebox .sourcebtn {
+    padding-inline: 10px;
+    gap: 7px;
+  }
+
+  .app.meadow .sourcebox .sourcebtn > .svgicon:last-child {
+    display: none;
+  }
+}
+
+/* A tall video is narrower than its card, which has to hold the controls. */
+.app.meadow .deck.media-deck .filecard > .preview.media-fit:has(video) {
+  width: var(--fit-media, 100%);
+}
+
+/* Video controls, under the picture. */
+.videobar {
+  --glyph-light: #69b491;
+  --glyph-deep: #1f5a41;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  align-self: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
+  padding: 10px 6px 0;
+  cursor: default;
+}
+
+.app.meadow.dark .videobar {
+  --glyph-light: #f2fff8;
+  --glyph-deep: #9fdcbf;
+}
+
+.videoseek {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.videoseek input {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 8px;
+  margin: 0;
+  border-radius: 100px;
+  border: 1px solid var(--glass-rim);
+  background: linear-gradient(
+    90deg,
+    #4f8f6d var(--played),
+    rgba(255, 255, 255, 0.34) var(--played)
+  );
+  box-shadow: inset 0 1px 3px rgba(23, 60, 53, 0.25);
+  cursor: pointer;
+}
+
+.videoseek input::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid #fff;
+  background: linear-gradient(160deg, #fff, #c9e6d6);
+  box-shadow: 0 2px 5px rgba(18, 53, 42, 0.45);
+}
+
+.videokeys {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  position: relative;
+}
+
+.videokeys > button {
+  flex: none;
+}
+
+.app.meadow .videokeys .play {
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  font-size: 0;
+}
+
+.videokeys .iconbtn .svgicon {
+  width: 20px;
+  height: 20px;
+}
+
+.videoseek .mutebtn {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
+.videoseek .mutebtn .svgicon {
+  width: 16px;
+  height: 16px;
+}
+
+.playglyph {
+  width: 26px;
+  height: 26px;
+  filter: drop-shadow(0 1px 2px rgba(10, 48, 36, 0.4));
+}
+
+/*
+ * Sort & filters: glass menu, calendar and steppers instead of the system's own
+ * controls, which cannot be styled.
+ */
+.field {
+  position: relative;
+  height: 40px;
+  margin-top: 6px;
+  font-weight: 500;
+}
+
+.field .filetype > .filter,
+.field > .filter {
+  width: 100%;
+  height: 40px;
+  padding: 0 16px;
+}
+
+.datefield > .filter .svgicon {
+  width: 16px;
+  height: 16px;
+  transform: none;
+}
+
+/*
+ * The menu and calendar are clear glass: little tint, bright edges, and a blur of
+ * what is behind them. They float outside the dialog, as a panel inside anything
+ * that blurs its backdrop cannot blur at all.
+ */
+.app.meadow > .popup {
+  z-index: 40;
+  background:
+    radial-gradient(ellipse at 14% 0%, rgba(255, 255, 255, 0.55), transparent 46%),
+    linear-gradient(
+      158deg,
+      rgba(255, 255, 255, 0.34),
+      rgba(232, 250, 242, 0.14) 45%,
+      rgba(184, 226, 207, 0.2) 72%,
+      rgba(255, 255, 255, 0.38)
+    );
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 3px 5px rgba(255, 255, 255, 0.95),
+    inset 3px 0 7px rgba(255, 255, 255, 0.55),
+    inset 0 -4px 6px rgba(255, 255, 255, 0.8),
+    inset -3px 0 6px rgba(58, 87, 59, 0.18),
+    0 22px 44px -14px rgba(20, 45, 35, 0.6),
+    0 3px 9px rgba(34, 67, 41, 0.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  backdrop-filter: blur(16px) saturate(1.6);
+}
+
+.app.meadow.dark > .popup {
+  background:
+    radial-gradient(ellipse at 14% 0%, rgba(210, 255, 238, 0.28), transparent 46%),
+    linear-gradient(
+      158deg,
+      rgba(150, 205, 195, 0.3),
+      rgba(40, 84, 88, 0.36) 45%,
+      rgba(22, 56, 60, 0.42) 72%,
+      rgba(120, 180, 160, 0.3)
+    );
+  border-color: var(--glass-rim);
+  box-shadow:
+    var(--glass-edge),
+    0 22px 44px -14px rgba(3, 15, 18, 0.75);
+}
+
+.calendar {
+  position: absolute;
+  left: 0;
+  z-index: 30;
+  width: 296px;
+  padding: 12px;
+  border: 1px solid var(--glass-rim);
+  border-radius: 22px;
+  box-shadow:
+    var(--glass-edge),
+    0 16px 36px rgba(18, 53, 42, 0.32);
+  color: var(--ink);
+}
+
+.calendar[hidden] {
+  display: none;
+}
+
+.calendar button:not(.linkbtn) {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+}
+
+.calendar button:not(.linkbtn):hover {
+  background: rgba(110, 170, 140, 0.18);
+  border-color: var(--glass-rim);
+}
+
+.calendar-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+
+.calendar-head b {
+  flex: 1;
+  text-align: center;
+  font-size: 13px;
+}
+
+.calendar-head .calendar-arrow {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 17px;
+  line-height: 1;
+  padding: 0;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  justify-items: center;
+  gap: 3px 0;
+}
+
+.calendar-grid span {
+  padding: 4px 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.calendar-grid button {
+  width: 34px;
+  height: 32px;
+  padding: 0;
+  border-radius: 12px;
+  font-size: 12px;
+}
+
+.calendar-grid button.other {
+  opacity: 0.45;
+}
+
+.calendar-grid button[aria-current='date'] {
+  border-color: #4f8f6d;
+  font-weight: 700;
+}
+
+.calendar .calendar-grid button[aria-pressed='true'] {
+  background: var(--glass-green);
+  border-color: var(--glass-rim);
+  box-shadow: var(--glass-small-edge), var(--glass-small-shadow);
+  font-weight: 700;
+}
+
+.calendar-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.calendar-foot .linkbtn {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.app.meadow .overlay .modal .numberfield input {
+  height: 40px;
+  margin: 0;
+  padding: 0 92px 0 16px;
+  border-radius: 100px;
+  appearance: textfield;
+}
+
+.numberfield input::-webkit-inner-spin-button,
+.numberfield input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.app.meadow .numberfield button {
+  position: absolute;
+  top: 5px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--glass-rim);
+  border-radius: 50%;
+  background: var(--glass-control);
+  box-shadow: var(--glass-small-edge), var(--glass-small-shadow);
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1;
+}
+
+.numberfield button:nth-of-type(1) {
+  right: 40px;
+}
+
+.numberfield button:nth-of-type(2) {
+  right: 6px;
+}
+
+/* The File type menu in the sidebar keeps the arrow clear of the edge too. */
+.app.meadow .filter {
+  padding-right: 16px;
+}

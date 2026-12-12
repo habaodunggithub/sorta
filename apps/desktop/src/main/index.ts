@@ -1,0 +1,200 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session, shell } from 'electron';
+import { extensionOf, type Batch, type ImageFingerprint } from '@sorta/core';
+import type { AddFolderResult, AppChoice, Listing, RemovalReport } from '../shared/api';
+import { exactDuplicates, readText } from './content';
+import { Store } from './db';
+import createHeicWorker from './heic.worker?nodeWorker';
+import { listFolder, listZip } from './inspect';
+import { Library } from './library';
+import { isRunnable, locateItem } from './open';
+import { applicationsFor, launchApplication } from './openWith';
+import { Pictures } from './pictures';
+import { APP_ORIGIN, handleProtocol, registerScheme } from './protocol';
+import { preflight, reconcileOperations, removeToTrash } from './removal';
+
+const devUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'];
+let window: BrowserWindow | null = null;
+
+registerScheme();
+
+function createWindow(): void {
+  window = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 960,
+    minHeight: 720,
+    backgroundColor: '#e6ebdf',
+    title: 'Sorta',
+    icon: join(import.meta.dirname, '../../build/icon.png'),
+    show: false,
+    webPreferences: {
+      preload: join(import.meta.dirname, '../preload/index.cjs'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+  window.once('ready-to-show', () => window?.show());
+  window.on('closed', () => (window = null));
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.on('will-navigate', (event) => event.preventDefault());
+  void window.loadURL(devUrl ?? `${APP_ORIGIN}/index.html`);
+}
+
+function registerIpc(store: Store, library: Library): void {
+  const origin = devUrl ? new URL(devUrl).origin : APP_ORIGIN;
+  const handle = <A extends unknown[]>(channel: string, listener: (...args: A) => unknown) => {
+    ipcMain.handle(`sorta:${channel}`, (event, ...args) => {
+      if (!event.senderFrame?.url.startsWith(`${origin}/`)) throw new Error('Unknown sender');
+      return listener(...(args as A));
+    });
+  };
+
+  const chooseFolder = async (title: string, filters?: Electron.FileFilter[]) => {
+    const picked = await dialog.showOpenDialog(window!, {
+      title,
+      filters,
+      properties: [filters ? 'openFile' : 'openDirectory'],
+    });
+    return picked.canceled ? undefined : picked.filePaths[0];
+  };
+
+  handle('load', (folderId?: string) => library.rescan(folderId));
+  handle('cancel-scan', () => library.cancel());
+  handle('add-folder', async (): Promise<AddFolderResult> => {
+    const path = await chooseFolder('Choose folder');
+    return path ? library.addFolder(path) : { status: 'cancelled' };
+  });
+  handle('add-path', (path: string) => library.addFolder(path));
+  handle('remove-folder', (id: string) => library.removeFolder(id));
+  handle('set-subfolders', (id: string, on: boolean) => store.setSubfolders(id, on));
+  handle('commit', (batch: Batch) => store.commit(batch));
+  handle('undo', () => store.undo());
+  handle('reset-session', () => {
+    store.resetSession();
+    return library.snapshot();
+  });
+  handle('clear-cache', () => store.clearCache());
+  handle('preflight', (ids: string[]) => preflight(store, ids));
+  handle('confirm-removal', async (ids: string[]): Promise<RemovalReport> => {
+    const results = await removeToTrash(
+      store,
+      ids,
+      (path) => shell.trashItem(path),
+      (done, total) => window?.webContents.send('sorta:removal-progress', done, total),
+    );
+    return { results, snapshot: library.snapshot() };
+  });
+  handle('open-trash', () =>
+    shell.openExternal('trash:///').then(
+      () => true,
+      () => false,
+    ),
+  );
+  handle('show-in-folder', async (id: string) => {
+    const item = await locateItem(store, id);
+    if (item) shell.showItemInFolder(item.path);
+    return !!item;
+  });
+  /** The file to hand to another program, or why it may not be. */
+  const openable = async (id: string): Promise<{ path: string } | { problem: string }> => {
+    const item = await locateItem(store, id);
+    if (!item) return { problem: 'This file is no longer there' };
+    if (item.tree === null && (await isRunnable(item.path))) {
+      return { problem: 'Sorta does not run programs. Use Show in folder.' };
+    }
+    return { path: item.path };
+  };
+  handle('open-with-apps', async (id: string) => {
+    const target = await openable(id);
+    if ('problem' in target) return target;
+    const apps: AppChoice[] = (await applicationsFor(target.path)).map(
+      ({ id, name, isDefault }) => ({ id, name, isDefault }),
+    );
+    return { apps };
+  });
+  handle('open-with', async (id: string, appId: string): Promise<string | null> => {
+    const target = await openable(id);
+    if ('problem' in target) return target.problem;
+    // Only an application offered for this file, never a path from the page.
+    const chosen = (await applicationsFor(target.path)).find((app) => app.id === appId);
+    if (!chosen) return 'That application is not available';
+    return launchApplication(chosen.file, target.path).then(
+      () => null,
+      () => `${chosen.name} could not be started`,
+    );
+  });
+  handle('inspect-item', async (id: string): Promise<Listing | null> => {
+    const item = await locateItem(store, id);
+    if (!item) return null;
+    if (item.tree !== null) return listFolder(item.path);
+    return extensionOf(item.name) === 'zip' ? listZip(item.path) : null;
+  });
+  handle('inspect-pick', async (type: Listing['type']): Promise<Listing | null> => {
+    const path =
+      type === 'zip'
+        ? await chooseFolder('Open ZIP', [{ name: 'ZIP archive', extensions: ['zip'] }])
+        : await chooseFolder('Open folder');
+    if (!path) return null;
+    return type === 'zip' ? listZip(path) : listFolder(path);
+  });
+  handle('read-text', (id: string) => readText(store, id));
+  handle('exact-duplicates', (ids: string[]) => exactDuplicates(store, ids));
+  handle('fingerprints', (ids: string[]) =>
+    Object.fromEntries(
+      ids.flatMap((id) => {
+        const print = store.fingerprint(id);
+        return print ? [[id, print]] : [];
+      }),
+    ),
+  );
+  handle('save-fingerprint', (id: string, print: ImageFingerprint) =>
+    store.setFingerprint(id, print),
+  );
+}
+
+async function start(): Promise<void> {
+  await app.whenReady();
+  const data = app.getPath('userData');
+  mkdirSync(data, { recursive: true });
+  const store = new Store(join(data, 'sorta.db'));
+  await reconcileOperations(store);
+  const library = new Library(store, (progress) =>
+    window?.webContents.send('sorta:scan-progress', progress),
+  );
+
+  Menu.setApplicationMenu(null);
+  session.defaultSession.setPermissionRequestHandler((_contents, _permission, allow) =>
+    allow(false),
+  );
+  const pictures = new Pictures(
+    () => createHeicWorker({}),
+    ({ data, width, height }) =>
+      nativeImage.createFromBitmap(Buffer.from(data.buffer), { width, height }).toJPEG(92),
+  );
+  handleProtocol(
+    store,
+    join(import.meta.dirname, '../renderer'),
+    (item) => pictures.jpeg(item),
+    devUrl && new URL(devUrl).origin,
+  );
+  registerIpc(store, library);
+  createWindow();
+  app.on('will-quit', () => {
+    pictures.close();
+    store.close();
+  });
+}
+
+if (app.requestSingleInstanceLock()) {
+  app.on('second-instance', () => {
+    window?.restore();
+    window?.focus();
+  });
+  app.on('window-all-closed', () => app.quit());
+  void start();
+} else {
+  app.quit();
+}
