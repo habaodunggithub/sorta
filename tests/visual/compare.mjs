@@ -61,7 +61,8 @@ const ownIcons = JSON.parse(readFileSync(join(sources, 'components/ownIcons.json
 
 const click = (selector) => (page) => page.click(selector);
 const nav = (label) => click(`.nav button:has-text("${label}")`);
-const button = (label) => click(`button:has-text("${label}")`);
+// The app also lays out the next card, hidden, under the top one.
+const button = (label) => click(`button:has-text("${label}"):visible`);
 const settings = click('button[title="Settings"]');
 const press =
   (...keys) =>
@@ -152,7 +153,7 @@ const scenarios = [
   { name: 'unavailable', steps: [times(15, 'Space')] },
   { name: 'audio', steps: [times(16, 'Space')] },
   { name: 'finished', steps: [times(21, 'Space')] },
-  { name: 'preview', steps: [click('button[aria-label="File information"], .fileinfo .iconbtn')] },
+  { name: 'preview', steps: [click('.filecard:not(.under) .fileinfo .iconbtn')] },
   { name: 'similar', steps: [nav('Similar')] },
   { name: 'similar-dark', steps: [...dark, nav('Similar')] },
   { name: 'compare', steps: [nav('Similar'), button('Compare 2 files')] },
@@ -161,12 +162,17 @@ const scenarios = [
   { name: 'confirm', steps: [...mark, button('Confirm (')] },
   { name: 'sources', steps: [click('.sourcebox > .sourcebtn:first-child')] },
   { name: 'type-menu', steps: [click('.sourcebox .filter')] },
-  { name: 'filters-dark', steps: [...dark, button('Sort & filters')] },
+  {
+    name: 'filters-dark',
+    steps: [...dark, button('Sort & filters')],
+    // The owner replaced the three system controls; the rest of the dialog must match.
+    mask: ['.modal select, .modal input', '.modal .field'],
+  },
   { name: 'settings', steps: [settings] },
   { name: 'welcome', steps: [], prototypeSteps: [settings, button('First launch')], empty: true },
 ];
 
-async function capture(page, steps, adjust) {
+async function capture(page, steps, adjust, mask) {
   await page.waitForTimeout(500);
   for (const step of steps) {
     await step(page);
@@ -180,7 +186,9 @@ async function capture(page, steps, adjust) {
   await page.waitForTimeout(2200);
   await page.evaluate(() => document.activeElement?.blur());
   await page.waitForTimeout(300);
-  return PNG.sync.read(await page.screenshot({ animations: 'disabled' }));
+  return PNG.sync.read(
+    await page.screenshot({ animations: 'disabled', mask: mask ? [page.locator(mask)] : [] }),
+  );
 }
 
 mkdirSync(output, { recursive: true });
@@ -212,6 +220,7 @@ for (const scenario of scenarios) {
       prototype,
       scenario.prototypeSteps ?? scenario.steps,
       removeDemoWording,
+      scenario.mask?.[0],
     );
 
     const app = await context.newPage();
@@ -219,7 +228,7 @@ for (const scenario of scenarios) {
     app.on('pageerror', (error) => errors.push(error.message));
     await app.addInitScript(installMockApi, { structures, empty: scenario.empty });
     await app.goto(`${origin}/index.html`);
-    const actual = await capture(app, scenario.steps);
+    const actual = await capture(app, scenario.steps, undefined, scenario.mask?.[1]);
 
     const { width, height } = expected;
     const diff = new PNG({ width, height });

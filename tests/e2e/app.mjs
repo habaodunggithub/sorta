@@ -154,7 +154,7 @@ const shot = async (page, name) => {
   await page.waitForTimeout(2100);
   await page.screenshot({ path: join(output, `e2e-${name}.png`) });
 };
-const heading = (page) => page.locator('.fileinfo strong').textContent();
+const heading = (page) => page.locator('.filecard:not(.under) .fileinfo strong').textContent();
 const stat = (page, label) =>
   page.locator(`.statrow:has-text("${label}") b`).textContent().then(Number);
 const step = (text) => console.log(`ok   ${text}`);
@@ -180,7 +180,7 @@ const pickType = async (page, type) => {
 /** Goes through every card once, deciding each by name. */
 async function swipeAll(page, decide) {
   const seen = [];
-  while (await page.locator('.filecard').count()) {
+  while (await page.locator('.filecard:not(.under)').count()) {
     const name = await heading(page);
     assert.ok(!seen.includes(name), `the card for ${name} did not move on`);
     seen.push(name);
@@ -205,7 +205,7 @@ try {
   await page.getByText('Start with a folder.').waitFor();
   await shot(page, 'welcome');
   await press(page, 'Choose folder');
-  await page.locator('.filecard').waitFor();
+  await page.locator('.filecard:not(.under)').waitFor();
   assert.equal(await page.locator('.progressnum').textContent(), `0 / ${total}`);
   step(`added a folder with ${total} entries`);
 
@@ -263,44 +263,61 @@ try {
   step('opened the detail view and zoomed');
 
   // Dragging: the card leans, stays inside the window and uncovers the next file.
+  const top = page.locator('.filecard:not(.under)');
+  const waiting = page.locator('.filecard.under');
   const first = await heading(page);
-  const card = await page.locator('.filecard').boundingBox();
+  const card = await top.boundingBox();
   const grab = { x: card.x + card.width / 2, y: card.y + card.height - 30 };
   const holdAt = async (dx) => {
     await page.mouse.move(grab.x, grab.y);
     await page.mouse.down();
     await page.mouse.move(grab.x + dx, grab.y, { steps: 8 });
+    await page.waitForTimeout(200);
   };
   const overflow = () =>
     page.evaluate(() => {
       const root = document.documentElement;
       return [root.scrollWidth - innerWidth, root.scrollHeight - innerHeight];
     });
+  // Layout size and painted size of the waiting card.
+  const measure = () =>
+    waiting.evaluate((el) => [el.offsetWidth, el.offsetHeight, el.getBoundingClientRect().width]);
   const resting = await overflow();
-  assert.equal(await page.locator('.nextcard').isVisible(), false);
-  await holdAt(600);
-  await page.locator('.nextcard').waitFor();
-  const upcoming = await page.locator('.nextinfo strong').textContent();
+  assert.equal(await waiting.isVisible(), false);
+  const [ownWidth, ownHeight, shrunk] = await measure();
+  assert.ok(shrunk < ownWidth * 0.95, 'the next card waits smaller than it will be');
+  await holdAt(100);
+  const [, , halfway] = await measure();
+  assert.ok(halfway > shrunk && halfway < ownWidth, 'and grows as the top card leaves');
+  await page.mouse.move(grab.x + 600, grab.y, { steps: 8 });
+  await page.waitForTimeout(200);
+  await waiting.waitFor();
+  const upcoming = await waiting.locator('.fileinfo strong').textContent();
   assert.notEqual(upcoming, first);
   assert.deepEqual(await overflow(), resting, 'no new scroll bars');
-  const lean = await page.locator('.filecard').evaluate((el) => {
+  const lean = await top.evaluate((el) => {
     const { a, b } = new DOMMatrix(getComputedStyle(el).transform);
     return (Math.atan2(b, a) * 180) / Math.PI;
   });
   assert.ok(lean > 5 && lean <= 10.5, `the card leans ${lean} degrees`);
   await page.screenshot({ path: join(output, 'e2e-dragging.png') });
+  // The element waiting underneath is the one that ends up on top, unchanged.
+  await waiting.evaluate((el) => (el.dataset.marked = 'yes'));
   await page.mouse.up();
   await page.waitForTimeout(600);
   assert.equal(await heading(page), upcoming, 'the file underneath is the one that follows');
+  assert.equal(await top.getAttribute('data-marked'), 'yes');
+  const promoted = await top.evaluate((el) => [el.offsetWidth, el.offsetHeight]);
+  assert.deepEqual(promoted, [ownWidth, ownHeight], 'at the size it already had');
   assert.equal(await stat(page, 'Kept'), 1);
   await page.keyboard.press('Control+z');
   // A short drag goes back without deciding.
   await holdAt(-40);
   await page.mouse.up();
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(500);
   assert.equal(await heading(page), first);
   assert.equal(await stat(page, 'To remove'), 0);
-  assert.equal(await page.locator('.nextcard').isVisible(), false);
+  assert.equal(await waiting.isVisible(), false);
   // A key pressed while the card flies off must not decide the file after it too.
   await holdAt(-600);
   await page.mouse.up();
@@ -308,12 +325,14 @@ try {
   await page.waitForTimeout(600);
   assert.equal(await page.locator('.progressnum').textContent(), `1 / ${total}`);
   await page.keyboard.press('Control+z');
-  step('dragged the card: the next file waits underneath and only one decision is made');
+  step('dragged the card: the next one grows into place and only one decision is made');
 
   await pickType(page, 'Images');
   await skipTo(page, 'photo.heic', total);
-  const picture = page.locator('.filecard img');
-  await page.waitForFunction(() => document.querySelector('.filecard img')?.naturalWidth > 0);
+  const picture = page.locator('.filecard:not(.under) img');
+  await page.waitForFunction(
+    () => document.querySelector('.filecard:not(.under) img')?.naturalWidth > 0,
+  );
   assert.equal(await picture.evaluate((img) => img.naturalWidth), 1200);
   await shot(page, 'heic');
   await press(page, 'Open preview');
@@ -331,11 +350,13 @@ try {
   if (existsSync(join(library, 'iphone.mov'))) {
     await pickType(page, 'Videos');
     await skipTo(page, 'iphone.mov', total);
-    const video = page.locator('.filecard video');
-    await page.waitForFunction(() => document.querySelector('.filecard video')?.videoWidth > 0);
+    const video = page.locator('.filecard:not(.under) video');
+    await page.waitForFunction(
+      () => document.querySelector('.filecard:not(.under) video')?.videoWidth > 0,
+    );
     await shot(page, 'video-poster');
-    const frame = await page.locator('.filecard > .preview').boundingBox();
-    const bar = await page.locator('.filecard .videobar').boundingBox();
+    const frame = await page.locator('.filecard:not(.under) > .preview').boundingBox();
+    const bar = await page.locator('.filecard:not(.under) .videobar').boundingBox();
     assert.ok(bar.y >= frame.y + frame.height, 'the controls are below the picture');
     const at = () => video.evaluate((v) => v.currentTime);
     const paused = () => video.evaluate((v) => v.paused);
@@ -348,8 +369,8 @@ try {
     await press(page, 'Pause video');
     assert.equal(await paused(), true);
     // The signs sit in the middle of their button.
-    const button = await page.locator('.videobar .play').boundingBox();
-    const sign = await page.locator('.videobar .play path').boundingBox();
+    const button = await page.locator('.filecard:not(.under) .videobar .play').boundingBox();
+    const sign = await page.locator('.filecard:not(.under) .videobar .play path').boundingBox();
     const offset = sign.x + sign.width / 2 - (button.x + button.width / 2);
     assert.ok(Math.abs(offset) <= 2, `the triangle is ${offset}px off centre`);
 
@@ -367,7 +388,7 @@ try {
     await press(page, 'Unmute');
 
     // Dragging the time line seeks, and must not decide anything.
-    const line = await page.locator('.videoseek input').boundingBox();
+    const line = await page.locator('.filecard:not(.under) .videoseek input').boundingBox();
     await page.mouse.move(line.x + 4, line.y + line.height / 2);
     await page.mouse.down();
     await page.mouse.move(line.x + line.width * 0.75, line.y + line.height / 2, { steps: 8 });
@@ -417,6 +438,50 @@ try {
   await close(page);
   await pickType(page, 'All files');
   step('read a PDF sharply at 200% and dragged around it');
+
+  // Sort & filters uses glass controls only.
+  const shown = async () =>
+    Number((await page.locator('.footer span:first-child').textContent()).match(/(\d+) files/)[1]);
+  const filters = () => page.locator('.sourcebox .filtersbtn').click();
+  const dialog = page.getByRole('dialog', { name: 'Sort & filters' });
+  await filters();
+  assert.equal(await dialog.locator('select, input[type=date]').count(), 0);
+  const sort = dialog.locator('.field .filter').first();
+  await sort.click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(output, 'e2e-filters-sort.png') });
+  await page.keyboard.press('Escape');
+  assert.equal(await dialog.count(), 1, 'Escape closes the menu, not the dialog');
+  await sort.click();
+  await dialog.getByRole('option', { name: 'Largest first' }).click();
+  assert.match(await sort.textContent(), /Largest first/);
+
+  const minimum = dialog.getByRole('spinbutton', { name: 'Minimum size' });
+  await dialog.getByRole('button', { name: 'Increase Minimum size' }).click();
+  await dialog.getByRole('button', { name: 'Increase Minimum size' }).click();
+  assert.equal(await minimum.inputValue(), '2');
+  await dialog.getByRole('button', { name: 'Decrease Minimum size' }).click();
+  await dialog.getByRole('button', { name: 'Decrease Minimum size' }).click();
+  await dialog.getByRole('button', { name: 'Decrease Minimum size' }).click();
+  assert.equal(await minimum.inputValue(), '0', 'never below zero');
+
+  const date = dialog.getByRole('button', { name: 'Modified on or after' });
+  await date.click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(output, 'e2e-filters-date.png') });
+  await dialog.getByRole('button', { name: 'Next year' }).click();
+  await dialog.locator('[data-day]:not(.other)').first().click();
+  assert.doesNotMatch(await date.textContent(), /Any date/);
+  await dialog.getByRole('button', { name: 'Apply filters' }).click();
+  assert.equal(await shown(), 0, 'nothing is that recent');
+  await filters();
+  await date.click();
+  await dialog.getByRole('button', { name: 'Today' }).click();
+  await dialog.getByRole('button', { name: 'Apply filters' }).click();
+  assert.equal(await shown(), total);
+  await filters();
+  await dialog.getByRole('button', { name: 'Reset' }).click();
+  step('sorted and filtered with the glass menu, stepper and calendar');
 
   await nav(page, 'Similar');
   await page.locator('.similarcard').first().waitFor({ timeout: 20000 });
