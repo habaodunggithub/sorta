@@ -1,14 +1,8 @@
 import { open } from 'node:fs/promises';
-import { extensionOf } from '@sorta/core';
+import { basename } from 'node:path';
+import { isRunnableName } from '@sorta/core';
 import type { ItemRecord, Store } from './db';
 import { isContained, statIfPresent } from './fs';
-
-/** Types a desktop may run instead of showing. */
-const RUNNABLE = new Set(
-  'appimage bat bin cmd com deb desktop exe flatpakref jar lnk msi ps1 rpm run scr sh vbs'.split(
-    ' ',
-  ),
-);
 
 /** The item, if it still exists inside its folder. */
 export async function locateItem(store: Store, id: string): Promise<ItemRecord | null> {
@@ -20,7 +14,7 @@ export async function locateItem(store: Store, id: string): Promise<ItemRecord |
 
 /** True for programs and scripts, which Sorta must never start. */
 export async function isRunnable(path: string): Promise<boolean> {
-  if (RUNNABLE.has(extensionOf(path))) return true;
+  if (isRunnableName(basename(path))) return true;
   const file = await open(path, 'r');
   try {
     const { buffer } = await file.read(Buffer.alloc(4), 0, 4, 0);

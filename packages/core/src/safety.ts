@@ -19,6 +19,18 @@ export function checkIdentity(expected: FileIdentity, actual: FileIdentity | nul
   return same ? 'ok' : 'stale';
 }
 
+/** Types a system may run or install instead of showing. */
+const RUNNABLE = new Set(
+  (
+    'aab apk apkm apks appimage bat bin cmd com deb desktop dex exe flatpakref jar lnk msi ' +
+    'ps1 rpm run scr sh so vbs xapk'
+  ).split(' '),
+);
+
+/** True for programs and scripts by their extension, which Sorta must never start. */
+export const isRunnableName = (name: string): boolean =>
+  RUNNABLE.has(name.slice(name.lastIndexOf('.') + 1).toLowerCase()) && name.includes('.');
+
 export const isHidden = (name: string): boolean => name.startsWith('.');
 
 const SYSTEM_ROOTS = [

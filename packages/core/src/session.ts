@@ -25,6 +25,23 @@ export const emptySession = (): SessionState => ({
   history: [],
 });
 
+/**
+ * Drops every decision and undo step that mentions these items, for files that
+ * were changed or are gone. Skipped groups stay skipped.
+ */
+export function forgetItems(state: SessionState, ids: ReadonlySet<string>): SessionState {
+  if (ids.size === 0) return state;
+  return {
+    decisions: Object.fromEntries(Object.entries(state.decisions).filter(([id]) => !ids.has(id))),
+    skippedGroupIds: state.skippedGroupIds,
+    history: state.history.flatMap((batch) => {
+      const changes = batch.changes.filter((change) => !ids.has(change.itemId));
+      if (changes.length === batch.changes.length) return [batch];
+      return changes.length || batch.skippedGroupId ? [{ ...batch, changes }] : [];
+    }),
+  };
+}
+
 export function createBatch(
   state: SessionState,
   updates: ReadonlyArray<readonly [itemId: string, next: Decision | null]>,
