@@ -3,34 +3,14 @@
  * this file to the prototype as well, so everything else must still match.
  */
 
-/* The cards under the top one: two even lips, nothing showing through the glass. */
+/* No stacked cards drawn under the top one, and no room kept for them. */
 .app.meadow .deck {
-  padding-bottom: 18px;
+  padding-bottom: 0;
 }
 
 .app.meadow .deck::before,
 .app.meadow .deck::after {
-  top: auto;
-  height: 9px;
-  border: 1px solid var(--glass-rim);
-  border-top: 0;
-  border-radius: 0 0 26px 26px / 0 0 9px 9px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0.28));
-  box-shadow: 0 3px 7px -3px rgba(18, 53, 42, 0.4);
-}
-
-.app.meadow .deck::before {
-  inset: auto 22px 9px;
-}
-
-.app.meadow .deck::after {
-  inset: auto 46px 0;
-  opacity: 0.66;
-}
-
-.app.meadow.dark .deck::before,
-.app.meadow.dark .deck::after {
-  background: linear-gradient(180deg, rgba(198, 240, 224, 0.3), rgba(198, 240, 224, 0.14));
+  display: none;
 }
 
 /*
@@ -87,11 +67,6 @@
   transition:
     transform 0.08s linear,
     opacity 0.08s linear;
-}
-
-.app.meadow .deck.revealing::before,
-.app.meadow .deck.revealing::after {
-  opacity: 0;
 }
 
 /*
