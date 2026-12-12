@@ -22,6 +22,9 @@ The owner designs them; do not invent new screens. Keep the list in `docs/design
 - Design vs spec: Similar mode preselects the suggested file to keep, as the prototype does. Spec 6.3 wants nothing selected by default. **Owner has not confirmed.** Nothing is removed without Review and confirmation either way.
 - Frames follow the picture's own ratio (design 4.4), so nothing is cropped or letterboxed. This settles the earlier cover/contain conflict with spec 5.3.
 - Light is the default; dark is a setting (design 4.4).
+- Owner's change to design 4.4: the video play button is centred and its triangle is glass (`styles/app.css`, `VideoPlayer.tsx`). Videos play in the card and the detail view; nothing autoplays.
+- HEIC/HEIF is decoded by `libheif-js` (LGPL-3.0; keep its notice and mind the licence before distributing) and served to the UI as JPEG.
+- "Open with another app" shows the applications registered for the file type and starts the chosen one with `gio launch`.
 - "Choose folder" and "Add folder" open the system folder picker where the prototype offers sample folders.
 - Direct subfolders of an added folder are items of kind Folders that can be removed as a whole (design 4.4). The spec does not cover this; the rules under Safety apply. **Owner has not confirmed** these rules.
 - The inspector can also look inside a folder or ZIP the user picks, read-only, outside the added folders (design 4.4).

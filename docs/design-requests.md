@@ -7,11 +7,9 @@ Design 4.4 đã bổ sung hầu hết các màn hình trong danh sách trước 
 - Sửa trực tiếp file `design/new-design-4.4/Sorta_4.4_Dark_Glass_HD.html` (giữ class và token hiện có). `pnpm design:sync` trích CSS và icon từ file này.
 - Khung tham chiếu: desktop 1440×900, nhỏ nhất 960×720.
 
-## Lỗi thấy trong design 4.4 (app đang giữ đúng như design)
+## Chỗ app đang khác design theo yêu cầu của bạn
 
-| # | Lỗi | Gợi ý sửa |
-|---|---|---|
-| 1 | Nút ▶ trên thẻ video nằm sát mép trên khung, không nằm giữa | Cho `.preview.media-fit .play` định vị tuyệt đối ở giữa |
+- Nút ▶ trên video nằm giữa khung, tam giác bằng kính. Prototype vẫn để nút ở mép trên; nên cập nhật file design cho khớp.
 
 ## Chưa có design, app đang làm tạm
 
@@ -22,6 +20,7 @@ Design 4.4 đã bổ sung hầu hết các màn hình trong danh sách trước 
 | 3 | Chương trình, script khi bấm "Open with another app" | Toast "Sorta does not run programs" |
 | 4 | Icon app riêng, vuông 512×512 | Cắt từ logo |
 | 5 | Cảnh báo thư mục đồng bộ cloud (xóa ở máy có thể xóa trên cloud) | Chưa làm |
+| 6 | Hộp chọn ứng dụng cho "Open with another app" | Hộp thoại "Open with", dùng lại `.modal` và `.sourcebtn` |
 
 ## Ghi chú
 
