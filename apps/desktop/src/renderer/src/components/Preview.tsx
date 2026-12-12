@@ -4,7 +4,7 @@ import { isContainer, typeLabel } from '../lib/labels';
 import { ContainerPreview } from './ContainerPreview';
 import { Icon } from './Icon';
 import { PdfPage } from './PdfPage';
-import { VideoPlayer } from './VideoPlayer';
+import { VideoPreview } from './VideoPreview';
 
 /** Larger PDFs are not loaded into memory for a preview. */
 const PDF_LIMIT = 150 * 1024 * 1024;
@@ -63,6 +63,21 @@ export function Preview(props: PreviewProps) {
     );
   }
 
+  // A video keeps its controls outside the frame, so it brings its own.
+  if (item.kind === 'video') {
+    return (
+      <VideoPreview
+        url={window.sorta.fileUrl(item.id)}
+        frame={props.frame}
+        onError={() => setBroken(true)}
+        onResolution={props.onResolution}
+      >
+        {tag}
+        {expand}
+      </VideoPreview>
+    );
+  }
+
   return (
     <div className="preview" {...props.frame}>
       <Content {...props} onError={() => setBroken(true)} />
@@ -99,8 +114,6 @@ function Content({ item, detail, onError, ...rest }: PreviewProps & { onError: (
           }
         />
       );
-    case 'video':
-      return <VideoPlayer url={url} onError={onError} onResolution={rest.onResolution} />;
     case 'audio':
       return (
         <div style={{ textAlign: 'center' }}>

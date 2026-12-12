@@ -1,9 +1,14 @@
 import { useEffect, type RefObject } from 'react';
 
 /*
- * The prototype's layout pass, unchanged in behaviour: frames are sized to the
- * picture or video inside them, so nothing is cropped or letterboxed.
+ * The prototype's layout pass: frames are sized to the picture or video inside
+ * them, so nothing is cropped or letterboxed. Added for the video controls: the
+ * height they take, and a card wide enough to hold them.
  */
+
+/** Narrowest card that still fits the video controls. */
+const CONTROLS_WIDTH = 340;
+
 function dimensions(media: Element): number {
   const [width, height] =
     media instanceof HTMLVideoElement
@@ -44,8 +49,15 @@ function layout(app: HTMLElement): void {
         style.borderLeftWidth,
         style.borderRightWidth,
       ].reduce((sum, value) => sum + parseFloat(value), 0);
-      const cap = Math.max(150, viewport - deck.getBoundingClientRect().top - 235);
-      const width = `${Math.min(main.clientWidth, Math.floor(cap * ratio + padding))}px`;
+      // The video controls take height that the picture must leave free.
+      const bar = card.querySelector<HTMLElement>('.videobar');
+      const controls = bar?.offsetHeight ?? 0;
+      const cap = Math.max(150, viewport - deck.getBoundingClientRect().top - 235 - controls);
+      const mediaWidth = Math.floor(cap * ratio);
+      // A tall video keeps its shape inside a card that is wider than the picture.
+      if (bar) put(preview, '--fit-media', `${mediaWidth}px`);
+      const narrowest = bar ? CONTROLS_WIDTH : 0;
+      const width = `${Math.min(main.clientWidth, Math.max(narrowest, Math.floor(mediaWidth + padding)))}px`;
       mark(deck, 'media-deck');
       put(deck, '--fit-deck', width);
       const actions = deck.nextElementSibling as HTMLElement | null;
@@ -58,7 +70,9 @@ function layout(app: HTMLElement): void {
       put(card, '--fit-card', `${Math.floor(Math.min(column, height * ratio + 22))}px`);
     } else if (workspace) {
       const tools = workspace.querySelector<HTMLElement>('.preview-tools');
-      const height = Math.max(140, workspace.clientHeight - (tools?.offsetHeight ?? 0) - 24);
+      const controls = workspace.querySelector<HTMLElement>('.videobar')?.offsetHeight ?? 0;
+      const used = (tools?.offsetHeight ?? 0) + controls;
+      const height = Math.max(140, workspace.clientHeight - used - 24);
       put(
         preview,
         '--fit-width',

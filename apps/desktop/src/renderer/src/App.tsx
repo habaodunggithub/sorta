@@ -91,6 +91,12 @@ export function App() {
   const inspection = useRef(0);
 
   useFitMedia(app);
+  // A video on the card must not keep sounding behind a dialog.
+  const dialogOpen = dialog !== null;
+  useEffect(() => {
+    if (!dialogOpen) return;
+    app.current?.querySelectorAll<HTMLVideoElement>('.shell video').forEach((v) => v.pause());
+  }, [dialogOpen]);
   useEffect(() => window.sorta.onRemovalProgress((done, total) => setRemoval({ done, total })), []);
 
   // A folder that was removed is no longer a valid selection.

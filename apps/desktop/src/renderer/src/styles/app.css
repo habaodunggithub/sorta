@@ -45,34 +45,9 @@ body {
   border-radius: inherit;
 }
 
-.preview video[controls] {
-  pointer-events: auto;
-  cursor: pointer;
-}
-
-/*
- * Owner's change to design 4.4: the play button sits in the middle of the frame,
- * with a glass triangle.
- */
-.app.meadow .preview .play {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 76px;
-  height: 76px;
-  padding: 0 0 0 4px;
-  z-index: 3;
-}
-
 /* A tall video makes a narrow card; its buttons still need room for their labels. */
 .app.meadow .deck.media-deck + .actions {
   min-width: min(100%, 340px);
-}
-
-.playglyph {
-  width: 38px;
-  height: 38px;
-  filter: drop-shadow(0 2px 2px rgba(10, 48, 36, 0.55)) drop-shadow(0 0 7px rgba(10, 48, 36, 0.25));
 }
 
 .preview audio {
