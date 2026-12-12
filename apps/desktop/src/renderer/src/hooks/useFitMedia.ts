@@ -2,12 +2,14 @@ import { useEffect, type RefObject } from 'react';
 
 /*
  * The prototype's layout pass: frames are sized to the picture or video inside
- * them, so nothing is cropped or letterboxed. Added for the video controls: the
- * height they take, and a card wide enough to hold them.
+ * them, so nothing is cropped or letterboxed. Added here: the card waiting under
+ * the top one is sized the same way, and room is made for the video controls.
  */
 
 /** Narrowest card that still fits the video controls. */
 const CONTROLS_WIDTH = 340;
+/** How much smaller than the top card the next one waits. */
+const WAITING_SCALE = 0.9;
 
 function dimensions(media: Element): number {
   const [width, height] =
@@ -26,43 +28,76 @@ function mark(element: HTMLElement, name: string): void {
   if (!element.classList.contains(name)) element.classList.add(name);
 }
 
+/** Width the card needs for its picture or video, or null if it has neither. */
+function cardWidth(card: HTMLElement, deckTop: number, available: number): number | null {
+  const preview = card.querySelector<HTMLElement>(':scope > .preview');
+  const media = preview?.querySelector('img, video');
+  const ratio = media ? dimensions(media) : 0;
+  if (!preview || !ratio) return null;
+  mark(preview, 'media-fit');
+  put(preview, '--media-ratio', String(ratio));
+
+  const style = getComputedStyle(card);
+  const padding = [
+    style.paddingLeft,
+    style.paddingRight,
+    style.borderLeftWidth,
+    style.borderRightWidth,
+  ].reduce((sum, value) => sum + parseFloat(value), 0);
+  // The video controls take height that the picture must leave free.
+  const bar = card.querySelector<HTMLElement>(':scope > .videobar');
+  const cap = Math.max(150, window.innerHeight - deckTop - 235 - (bar?.offsetHeight ?? 0));
+  const mediaWidth = Math.floor(cap * ratio);
+  // A tall video keeps its shape inside a card that is wider than the picture.
+  if (bar) put(preview, '--fit-media', `${mediaWidth}px`);
+  const narrowest = bar ? CONTROLS_WIDTH : 0;
+  return Math.min(available, Math.max(narrowest, Math.floor(cap * ratio + padding)));
+}
+
+/** Sizes the top card, and the one waiting under it, each to its own file. */
+export function fitDeck(deck: HTMLElement): void {
+  const main = deck.closest<HTMLElement>('.main');
+  if (!main) return;
+  const top = deck.querySelector<HTMLElement>(':scope > .filecard:not(.under)');
+  const under = deck.querySelector<HTMLElement>(':scope > .filecard.under');
+  const deckTop = deck.getBoundingClientRect().top;
+  const actions = deck.nextElementSibling as HTMLElement | null;
+
+  if (top) {
+    const width = cardWidth(top, deckTop, main.clientWidth);
+    if (width === null) {
+      if (deck.classList.contains('media-deck')) deck.classList.remove('media-deck');
+      actions?.style.removeProperty('--fit-deck');
+    } else {
+      mark(deck, 'media-deck');
+      put(deck, '--fit-deck', `${width}px`);
+      if (actions) put(actions, '--fit-deck', `${width}px`);
+    }
+  }
+  if (!under) return;
+  put(under, '--own', `${cardWidth(under, deckTop, main.clientWidth) ?? main.clientWidth}px`);
+  if (!top) return;
+  // Small enough to hide behind the top card, whatever its own shape.
+  const scale =
+    WAITING_SCALE *
+    Math.min(1, top.offsetWidth / under.offsetWidth, top.offsetHeight / under.offsetHeight);
+  put(under, '--under-scale', scale.toFixed(3));
+}
+
 function layout(app: HTMLElement): void {
   const viewport = window.innerHeight;
+  app.querySelectorAll<HTMLElement>('.deck').forEach(fitDeck);
   app.querySelectorAll<HTMLElement>('.preview').forEach((preview) => {
+    if (preview.closest('.deck')) return;
     const media = preview.querySelector('img, video');
     const ratio = media ? dimensions(media) : 0;
     if (!ratio) return;
     mark(preview, 'media-fit');
     put(preview, '--media-ratio', String(ratio));
 
-    const deck = preview.closest<HTMLElement>('.deck');
     const compare = preview.closest<HTMLElement>('.compare-grid');
     const workspace = preview.closest<HTMLElement>('.preview-workspace');
-    if (deck) {
-      const main = deck.closest('.main');
-      const card = preview.closest('.filecard');
-      if (!main || !card) return;
-      const style = getComputedStyle(card);
-      const padding = [
-        style.paddingLeft,
-        style.paddingRight,
-        style.borderLeftWidth,
-        style.borderRightWidth,
-      ].reduce((sum, value) => sum + parseFloat(value), 0);
-      // The video controls take height that the picture must leave free.
-      const bar = card.querySelector<HTMLElement>('.videobar');
-      const controls = bar?.offsetHeight ?? 0;
-      const cap = Math.max(150, viewport - deck.getBoundingClientRect().top - 235 - controls);
-      const mediaWidth = Math.floor(cap * ratio);
-      // A tall video keeps its shape inside a card that is wider than the picture.
-      if (bar) put(preview, '--fit-media', `${mediaWidth}px`);
-      const narrowest = bar ? CONTROLS_WIDTH : 0;
-      const width = `${Math.min(main.clientWidth, Math.max(narrowest, Math.floor(mediaWidth + padding)))}px`;
-      mark(deck, 'media-deck');
-      put(deck, '--fit-deck', width);
-      const actions = deck.nextElementSibling as HTMLElement | null;
-      if (actions) put(actions, '--fit-deck', width);
-    } else if (compare) {
+    if (compare) {
       const card = preview.parentElement!;
       const column = (compare.clientWidth - 14) / 2;
       const height = Math.max(125, compare.clientHeight - 110);
