@@ -48,7 +48,7 @@ To update, download the new AppImage and delete the old one.
 2. Allow your browser or file manager to install unknown apps when Android asks.
 3. Choose **Install**.
 
-If Android refuses to install an update, uninstall the old version first. This also clears your decisions in the app; your files are not touched.
+To update, install the newer APK the same way; your decisions in the app are kept.
 
 ## Use it
 
@@ -115,6 +115,18 @@ The Android app also needs JDK 17 and the Android SDK (`ANDROID_HOME`, or `sdk.d
 pnpm build:android   # apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 ```
+
+### Make a release
+
+1. Set the same new version in `package.json`, `apps/desktop/package.json` and `apps/mobile/package.json`.
+2. Commit, then tag that commit on `main` and push the tag:
+
+   ```sh
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+GitHub Actions then builds the three files and publishes them as a release. The Android app is signed with the key in the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` repository secrets; every update must use the same key.
 
 ## License
 

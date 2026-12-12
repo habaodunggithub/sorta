@@ -1,0 +1,159 @@
+name: Release
+
+# Pushing a tag such as v0.2.0 builds Sorta for Windows, Linux and Android and
+# publishes the three files as a GitHub release. A pull request that touches the
+# packaging builds the same files without publishing them.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - apps/desktop/electron-builder.yml
+      - apps/mobile/android/**
+      - packages/ui/licenses.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: read
+        name: Check that the tag and every package agree on the version
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          for file in apps/desktop/package.json apps/mobile/package.json; do
+            other=$(node -p "require('./$file').version")
+            if [ "$other" != "$version" ]; then
+              echo "::error::$file has version $other, package.json has $version"
+              exit 1
+            fi
+          done
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version: expected v$version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  linux:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm dist:linux
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: apps/desktop/release/Sorta-${{ needs.version.outputs.version }}-x86_64.AppImage
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm dist:win
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: apps/desktop/release/Sorta-Setup-${{ needs.version.outputs.version }}-x64.exe
+          if-no-files-found: error
+
+  android:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - run: pnpm install --frozen-lockfile
+      - name: Unpack the signing key
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              echo "::error::The ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets are missing: a release must be signed with Sorta's key"
+              exit 1
+            fi
+            echo "::warning::No signing key: building an unsigned APK only to check the build"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/sorta-release.p12"
+          echo "SORTA_KEYSTORE=$RUNNER_TEMP/sorta-release.p12" >> "$GITHUB_ENV"
+      - run: pnpm build:android:release
+        env:
+          SORTA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      - name: Name the APK
+        shell: bash
+        run: |
+          out=apps/mobile/android/app/build/outputs/apk/release
+          apk=$(ls "$out"/app-release.apk "$out"/app-release-unsigned.apk 2>/dev/null | head -1)
+          mv "$apk" "$out/Sorta-${{ needs.version.outputs.version }}-android.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: apps/mobile/android/app/build/outputs/apk/release/Sorta-${{ needs.version.outputs.version }}-android.apk
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [version, linux, windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          cat > notes.md <<EOF
+          Download the file for your device:
+
+          - **Windows 10/11:** \`Sorta-Setup-$VERSION-x64.exe\`
+          - **Linux:** \`Sorta-$VERSION-x86_64.AppImage\`
+          - **Android 11 or newer:** \`Sorta-$VERSION-android.apk\`
+
+          How to install each one: [README](https://github.com/$GITHUB_REPOSITORY#install).
+          EOF
+          gh release create "$GITHUB_REF_NAME" files/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Sorta $VERSION" \
+            --notes-file notes.md \
+            --generate-notes
