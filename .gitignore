@@ -10,3 +10,22 @@ coverage/
 .DS_Store
 Thumbs.db
 tests/visual/output/
+
+# Kept on the developer's machine, not published.
+# The leading slash matters: renderer/src/design/ is source code.
+/tests/
+/apps/*/test/
+/packages/*/test/
+/design/
+/docs/
+/scripts/
+/CLAUDE.md
+/DataSweeper_Product_Spec.md
+/.claude/
+/.husky/
+/.editorconfig
+/.prettierrc
+/.prettierignore
+/eslint.config.mjs
+/commitlint.config.mjs
+/vitest.config.ts
