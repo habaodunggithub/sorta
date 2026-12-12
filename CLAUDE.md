@@ -18,6 +18,22 @@ The owner designs them; do not invent new screens. Keep the list in `docs/design
 - Stack: Electron + React + TypeScript. Mobile later (not started).
 - Target platform: Linux first.
 - UI language: English, as in the design.
+- Inter is bundled: the design asks for it first, and it must look the same on every machine.
+- Design vs spec: Similar mode preselects the suggested file to keep, as the prototype does. Spec 6.3 wants nothing selected by default. **Owner has not confirmed.** Nothing is removed without Review and confirmation either way.
+- Design vs spec: the card crops images (`cover`) as designed; the detail dialog shows the whole image (`contain`), per spec 5.3.
+- Skipped items, per-folder removal and other undesigned features wait for the owner's design.
+
+## Commands
+
+`pnpm dev` · `pnpm lint` · `pnpm typecheck` · `pnpm test` · `pnpm build` · `pnpm test:visual` · `pnpm test:e2e` · `pnpm dist:linux` · `pnpm design:sync`
+
+Run `pnpm build` before the visual and end-to-end tests. See `docs/architecture.md`.
+
+## Design fidelity
+
+- `renderer/src/design/` is generated. Never edit it; change the prototype and run `pnpm design:sync`.
+- Keep the prototype's DOM structure and class names. Extra CSS goes in `styles/app.css` and only covers what a window or a real file needs.
+- `pnpm test:visual` must pass. Intentional wording differences are listed in `removeDemoWording` in `tests/visual/compare.mjs`; do not raise the limits to hide a difference.
 
 ## Safety rules (never relax)
 
