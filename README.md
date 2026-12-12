@@ -5,6 +5,7 @@
 - **Swipe mode:** one file, one decision (Keep / Remove / Skip / Undo).
 - **Similar mode:** compare identical and near-identical files side by side.
 - **Review:** nothing leaves your disk until you confirm, and removal goes to the system Trash.
+- **Folders and archives:** look inside a folder or ZIP before deciding; a clean subfolder can be removed as a whole.
 
 The desktop app targets Linux first. Mobile is not started.
 
@@ -24,7 +25,7 @@ pnpm dist:linux   # build apps/desktop/release/Sorta-<version>-x86_64.AppImage
 pnpm lint && pnpm typecheck && pnpm test
 pnpm build
 pnpm test:visual  # pixel comparison with the design prototype (needs Chrome)
-pnpm test:e2e     # drives the real app on a temporary folder (needs Chrome, gio; ffmpeg optional)
+pnpm test:e2e     # drives the real app on a temporary folder (needs Chrome, gio; ffmpeg, python3 optional)
 ```
 
 `pnpm design:sync` regenerates the CSS, icons and images after the prototype changes.
@@ -36,7 +37,7 @@ pnpm test:e2e     # drives the real app on a temporary folder (needs Chrome, gio
 ## Documents
 
 - [Product & technical spec](DataSweeper_Product_Spec.md) (Vietnamese)
-- [UI design prototype](design/Sorta_Transparent_Logo.html): the source of truth for UX/UI
+- [UI design prototype](design/new-design-4.4/Sorta_4.4_Dark_Glass_HD.html): the source of truth for UX/UI
 - [Architecture](docs/architecture.md)
-- [Screens still to be designed](docs/design-requests.md) (Vietnamese)
+- [Open design questions](docs/design-requests.md) (Vietnamese)
 - [Working agreement](CLAUDE.md)

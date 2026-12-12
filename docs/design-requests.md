@@ -1,45 +1,30 @@
-# Những phần cần bạn thiết kế thêm
+# Những phần cần bạn xem lại trong design
 
-Prototype hiện tại đã có: Swipe, Similar, Review, và các hộp thoại Choose folder, Preview, Confirm, About. App đã dựng đúng theo các phần này. Dưới đây là những màn hình và trạng thái mà spec yêu cầu (hoặc app cần để dùng được) nhưng design chưa có.
+Design 4.4 đã bổ sung hầu hết các màn hình trong danh sách trước (lần đầu mở app, kéo thả, quản lý nguồn, kết thúc phiên, đang quét, kết quả Trash, preview chi tiết, review nâng cao, compare, sort & filter, settings, dark mode). App đã dựng đúng theo đó.
 
 ## Cách gửi design
 
-- Tốt nhất là bổ sung vào chính file `design/Sorta_Transparent_Logo.html` (giữ class và token hiện có). `pnpm design:sync` trích CSS, icon, ảnh trực tiếp từ file này.
+- Sửa trực tiếp file `design/new-design-4.4/Sorta_4.4_Dark_Glass_HD.html` (giữ class và token hiện có). `pnpm design:sync` trích CSS và icon từ file này.
 - Khung tham chiếu: desktop 1440×900, nhỏ nhất 960×720.
-- Giao diện đang dùng tiếng Anh như design.
 
-## P0: thiếu thì app khó dùng
+## Lỗi thấy trong design 4.4 (app đang giữ đúng như design)
 
-| # | Cần thiết kế | Nội dung cần có | App đang làm tạm |
-|---|---|---|---|
-| 1 | **Lần đầu mở app** (chưa có thư mục) | Lời giới thiệu ngắn, nút chọn thư mục, vùng kéo thả | Khối `.empty` "Choose a folder." + nút Add folder |
-| 2 | **Trạng thái đang kéo thả** thư mục vào cửa sổ | Lớp phủ hoặc viền báo "thả vào đây" | Kéo thả chạy được nhưng không có phản hồi hình ảnh |
-| 3 | **Quản lý nguồn** | Danh sách thư mục, **gỡ một thư mục**, bật/tắt thư mục con, thư mục không truy cập được, quét lại | Hộp Choose folder + nút Add folder. Chỉ gỡ được bằng Reset session (gỡ tất cả). Luôn quét cả thư mục con |
-| 4 | **Xem lại mục đã Skip** và màn **kết thúc phiên** | Số đã giữ / chờ xóa / bỏ qua / dung lượng; nút xem lại mục Skip; nút sang Review | Khối "All caught up.". **Mục đã Skip chỉ quay lại được bằng Undo hoặc Reset** |
-| 5 | **Đang quét** và **đang so sánh** | Thanh tiến độ, số file, nút hủy | Khối `.empty` "Scanning…" / "Comparing files…" + số đếm, chưa có nút hủy |
-| 6 | **Kết quả sau khi chuyển vào Trash** | Đang chạy; danh sách thành công / thất bại / đã bị thay đổi theo từng file; thử lại; mở Trash | Một dòng toast, ví dụ "3 moved to Trash · 1 failed" |
-
-## P1: nên có
-
-| # | Cần thiết kế | Nội dung cần có |
+| # | Lỗi | Gợi ý sửa |
 |---|---|---|
-| 7 | **Preview chi tiết** | Zoom/pan ảnh, chuyển trang PDF, nút "Show in folder", nút "Open with another app" khi không xem được |
-| 8 | **Không xem được preview** | File hỏng, HEIC/TIFF, file khóa. Hiện là khối "No preview" mượn kiểu khối Archive |
-| 9 | **Review nâng cao** | Bấm dòng để xem file, lọc theo loại/thư mục, chọn nhiều để bỏ đánh dấu, hủy cả kế hoạch |
-| 10 | **File không thể vào Trash** | Ổ chỉ đọc hoặc không hỗ trợ Trash: giải thích lý do. Nếu muốn có xóa vĩnh viễn thì cần một xác nhận riêng |
-| 11 | **Similar nâng cao** | Compare View 2 ảnh (zoom đồng bộ), panel thông tin (độ phân giải, ngày), danh sách nhóm, nhãn "Suggested", phân biệt "trùng nội dung" và "gần giống", thumbnail cho file không phải ảnh |
-| 12 | **Sắp xếp và bộ lọc** | Mới/cũ/lớn nhất/tên; lọc theo kích thước, thời gian. Hiện cố định: mới nhất trước |
-| 13 | **Settings** (thay hộp About) | Thư mục con, xóa lịch sử và cache, giới thiệu, phím tắt |
+| 1 | Nút ▶ trên thẻ video nằm sát mép trên khung, không nằm giữa | Cho `.preview.media-fit .play` định vị tuyệt đối ở giữa |
+| 2 | Preview file text: nhãn `TXT` vẫn sát dòng chữ đầu | Tăng `padding-top` của `.txtpreview` |
 
-## P2: cân nhắc
+## Chưa có design, app đang làm tạm
 
-- Cảnh báo thư mục đồng bộ cloud (xóa ở máy có thể xóa trên cloud).
-- Mục **Audio** trong File type (hiện audio và file nén nằm trong "Other").
-- Dark mode: spec có bảng màu, design chỉ có bản sáng.
-- Thanh tiêu đề tùy biến (hiện dùng thanh của hệ điều hành).
-- Icon app riêng, vuông 512×512 (hiện cắt từ logo).
+| # | Cần thiết kế | App đang làm |
+|---|---|---|
+| 1 | File nén không phải ZIP (7z, RAR, tar) | Khối "Archive · contents cannot be listed" |
+| 2 | File hoặc thư mục đã biến mất khi bấm mở | Một dòng toast |
+| 3 | Chương trình, script khi bấm "Open with another app" | Toast "Sorta does not run programs" |
+| 4 | Icon app riêng, vuông 512×512 | Cắt từ logo |
+| 5 | Cảnh báo thư mục đồng bộ cloud (xóa ở máy có thể xóa trên cloud) | Chưa làm |
 
-## Lỗi nhỏ thấy trong design hiện tại
+## Ghi chú
 
-- Preview file text: nhãn `TXT` đè lên dòng chữ đầu tiên. App giữ nguyên đúng như design.
-- `design/Sorta_Logo_Transparent.png` và `Sorta_Symbol_Transparent.png` có nền trong suốt bị lỗi (đốm đen/trắng). App dùng logo sạch nhúng trong file HTML; nên xuất lại hai file PNG này.
+- Design đặt "Suggested" và chọn sẵn một ảnh trong Similar. Spec 6.3 muốn không chọn sẵn gì. Bạn chưa xác nhận.
+- "Compare 2 files" luôn so hai ảnh đầu nhóm, đúng như prototype. Nhóm nhiều hơn 2 ảnh chưa có cách chọn cặp.

@@ -4,7 +4,7 @@ Product name is **Sorta** (the spec calls it by the working name "DataSweeper").
 
 ## Sources of truth
 
-1. `design/Sorta_Transparent_Logo.html` — UX/UI. Must be matched exactly. Only the **Meadow · Liquid Glass** theme is live; the other theme rules in that file are dead code. The lab chrome around `#app` (device switcher, demo footer) is not part of the product.
+1. `design/new-design-4.4/Sorta_4.4_Dark_Glass_HD.html` — UX/UI. Must be matched exactly, in light and dark. The wallpaper is `Sorta_Meadow_HD.webp` beside it. Only the **Meadow** theme is live; the other theme rules are dead code. The lab chrome around `#app`, the mobile layout and the demo-only controls (sample folders, "Preview design states") are not part of the desktop product. `design/Sorta_Transparent_Logo.html` is the superseded first version.
 2. `DataSweeper_Product_Spec.md` — behaviour, safety rules, architecture.
 
 When the two disagree, the design wins for look and interaction, the spec wins for data safety. Record the conflict under "Decisions" and tell the owner.
@@ -20,8 +20,11 @@ The owner designs them; do not invent new screens. Keep the list in `docs/design
 - UI language: English, as in the design.
 - Inter is bundled: the design asks for it first, and it must look the same on every machine.
 - Design vs spec: Similar mode preselects the suggested file to keep, as the prototype does. Spec 6.3 wants nothing selected by default. **Owner has not confirmed.** Nothing is removed without Review and confirmation either way.
-- Design vs spec: the card crops images (`cover`) as designed; the detail dialog shows the whole image (`contain`), per spec 5.3.
-- Skipped items, per-folder removal and other undesigned features wait for the owner's design.
+- Frames follow the picture's own ratio (design 4.4), so nothing is cropped or letterboxed. This settles the earlier cover/contain conflict with spec 5.3.
+- Light is the default; dark is a setting (design 4.4).
+- "Choose folder" and "Add folder" open the system folder picker where the prototype offers sample folders.
+- Direct subfolders of an added folder are items of kind Folders that can be removed as a whole (design 4.4). The spec does not cover this; the rules under Safety apply. **Owner has not confirmed** these rules.
+- The inspector can also look inside a folder or ZIP the user picks, read-only, outside the added folders (design 4.4).
 
 ## Commands
 
@@ -33,6 +36,7 @@ Run `pnpm build` before the visual and end-to-end tests. See `docs/architecture.
 
 - `renderer/src/design/` is generated. Never edit it; change the prototype and run `pnpm design:sync`.
 - Keep the prototype's DOM structure and class names. Extra CSS goes in `styles/app.css` and only covers what a window or a real file needs.
+- `hooks/useFitMedia.ts` is the prototype's layout pass; change it only when the prototype's changes.
 - `pnpm test:visual` must pass. Intentional wording differences are listed in `removeDemoWording` in `tests/visual/compare.mjs`; do not raise the limits to hide a difference.
 
 ## Safety rules (never relax)
@@ -41,6 +45,9 @@ Run `pnpm build` before the visual and end-to-end tests. See `docs/architecture.
 - A Remove decision never changes a file. Only the confirmed Review step does, and only via the system Trash.
 - Re-check identity (size, mtime, inode) right before trashing. Never report success that was not verified.
 - Never permanently delete, and never copy-then-delete as a fallback.
+- A subfolder is offered as one item only when nothing in it is hidden, a link, on another drive or unreadable. Its whole tree is verified again before it moves, and it never moves while a file inside is marked Keep.
+- Never start a program or script, including through "Open with another app".
+- Inspecting is read-only: ZIP central directory only, nothing extracted.
 - Test destructive paths only against temporary fixture folders.
 
 ## Workflow
