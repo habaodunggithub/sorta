@@ -11,7 +11,7 @@ import {
   type KindFilter,
 } from '@sorta/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Blocker, Listing, RemovalResult } from '../../shared/api';
+import type { AppChoice, Blocker, Listing, RemovalResult } from '../../shared/api';
 import { Icon } from './components/Icon';
 import { SessionSummary } from './components/SessionSummary';
 import { Sidebar, type Mode } from './components/Sidebar';
@@ -21,6 +21,7 @@ import { FiltersDialog, NO_FILTERS, type Filters } from './dialogs/FiltersDialog
 import { FolderFilterDialog } from './dialogs/FolderFilterDialog';
 import { GroupsDialog } from './dialogs/GroupsDialog';
 import { InspectorDialog } from './dialogs/InspectorDialog';
+import { OpenWithDialog } from './dialogs/OpenWithDialog';
 import { PreviewDialog } from './dialogs/PreviewDialog';
 import {
   CancelPlanDialog,
@@ -46,6 +47,7 @@ type Dialog =
   | { type: 'reviewFolders' | 'cancelPlan' | 'removing' | 'results' }
   | { type: 'confirm'; blocked: Blocker[] }
   | { type: 'preview'; item: DataItem }
+  | { type: 'openWith'; item: DataItem; apps: AppChoice[] }
   | { type: 'inspect'; listing: Listing | null | undefined };
 
 const DARK_KEY = 'sorta.dark';
@@ -164,6 +166,20 @@ export function App() {
   const open = (item: DataItem) => {
     if (isContainer(item)) inspect(() => window.sorta.inspectItem(item.id));
     else setDialog({ type: 'preview', item });
+  };
+
+  const chooseApp = async (item: DataItem) => {
+    const answer = await window.sorta
+      .openWithApps(item.id)
+      .catch(() => ({ problem: 'Could not list your applications' }));
+    if ('problem' in answer) return notify(answer.problem);
+    setDialog({ type: 'openWith', item, apps: answer.apps });
+  };
+
+  const openWith = async (item: DataItem, app: AppChoice) => {
+    setDialog({ type: 'preview', item });
+    const problem = await window.sorta.openWith(item.id, app.id);
+    notify(problem ?? `Opening in ${app.name}`);
   };
 
   const decideCurrent = (decision: Decision) => {
@@ -492,12 +508,15 @@ export function App() {
               .showInFolder(dialog.item.id)
               .then((shownIt) => !shownIt && notify('This file is no longer there'))
           }
-          onOpenExternal={() =>
-            void window.sorta
-              .openExternal(dialog.item.id)
-              .then((problem) => problem && notify(problem))
-          }
+          onOpenWith={() => void chooseApp(dialog.item)}
           onClose={close}
+        />
+      )}
+      {dialog?.type === 'openWith' && (
+        <OpenWithDialog
+          apps={dialog.apps}
+          onChoose={(app) => void openWith(dialog.item, app)}
+          onClose={() => setDialog({ type: 'preview', item: dialog.item })}
         />
       )}
       {dialog?.type === 'inspect' && (

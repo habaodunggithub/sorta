@@ -3,6 +3,9 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
+/** Largest canvas side, to bound the memory one page can take. */
+const MAX_SIDE = 4096;
+
 const assets = (folder: string) => new URL(`./pdfjs/${folder}/`, document.baseURI).href;
 
 export async function openPdf(url: string, signal: AbortSignal): Promise<pdfjs.PDFDocumentProxy> {
@@ -17,6 +20,7 @@ export async function openPdf(url: string, signal: AbortSignal): Promise<pdfjs.P
   }).promise;
 }
 
+/** Draws a page to be shown `width` CSS pixels wide. */
 export async function renderPage(
   document_: pdfjs.PDFDocumentProxy,
   pageNumber: number,
@@ -25,7 +29,10 @@ export async function renderPage(
 ): Promise<void> {
   const page = await document_.getPage(pageNumber);
   const base = page.getViewport({ scale: 1 });
-  const viewport = page.getViewport({ scale: (width * window.devicePixelRatio) / base.width });
+  // At least twice the shown size: text drawn at the exact size looks soft.
+  const wanted = (width * Math.max(2, window.devicePixelRatio)) / base.width;
+  const scale = Math.min(wanted, MAX_SIDE / Math.max(base.width, base.height));
+  const viewport = page.getViewport({ scale });
   canvas.width = viewport.width;
   canvas.height = viewport.height;
   await page.render({ canvas, viewport }).promise;

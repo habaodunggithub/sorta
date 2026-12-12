@@ -5,6 +5,7 @@ import {
   type SessionState,
   type SessionStats,
 } from '@sorta/core';
+import { useEffect } from 'react';
 import { LinkButton, Primary, Secondary } from '../components/Buttons';
 import { Empty } from '../components/Empty';
 import { Hero } from '../components/Hero';
@@ -25,10 +26,24 @@ interface Props {
   onRevisit: (items: DataItem[]) => void;
 }
 
+/** HEIC takes a moment to convert, so the next cards are asked for early. */
+function usePrefetch(upcoming: DataItem[]) {
+  const ids = upcoming.filter((item) => /^hei[cf]$/.test(item.ext)).map((item) => item.id);
+  const key = ids.join();
+  useEffect(() => {
+    for (const id of key.split(',').filter(Boolean)) {
+      void fetch(window.sorta.fileUrl(id))
+        .then((response) => response.arrayBuffer())
+        .catch(() => {});
+    }
+  }, [key]);
+}
+
 export function SwipeScreen(props: Props) {
   const { items, decisions, canUndo, onDecide, onUndo } = props;
   const current = nextUndecided(items, decisions);
   const done = items.filter((item) => decisions[item.id]).length;
+  usePrefetch(items.filter((item) => !decisions[item.id]).slice(1, 3));
 
   if (!current) {
     const skipped = items.filter((item) => decisions[item.id] === 'skip');
