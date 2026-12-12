@@ -42,6 +42,8 @@ function GlassSign({ paused }: { paused: boolean }) {
 
 interface Props {
   url: string;
+  /** Shown until the video is played. Android draws a grey button without one. */
+  poster?: string;
   /** For zoom and pan in a dialog. */
   frame?: HTMLAttributes<HTMLDivElement>;
   /** Laid over the picture. */
@@ -54,7 +56,7 @@ interface Props {
  * The picture in its frame, with the controls underneath so that nothing covers
  * it. Nothing starts by itself.
  */
-export function VideoPreview({ url, frame, children, onError, onResolution }: Props) {
+export function VideoPreview({ url, poster, frame, children, onError, onResolution }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const started = useRef(false);
   const [duration, setDuration] = useState(0);
@@ -97,6 +99,7 @@ export function VideoPreview({ url, frame, children, onError, onResolution }: Pr
         <video
           ref={video}
           src={`${url}#t=0.1`}
+          poster={poster}
           preload="metadata"
           muted
           playsInline

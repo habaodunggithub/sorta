@@ -43,6 +43,7 @@ export function SourcesDialog({ folders, items, folderId, onSelect, ...props }: 
           <label className="demo-label">
             <input
               type="checkbox"
+              disabled={folder.fixedSubfolders}
               checked={folder.subfolders}
               onChange={(e) => props.onSubfolders(folder.id, e.target.checked)}
             />{' '}

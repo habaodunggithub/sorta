@@ -74,7 +74,7 @@ const tilt = (dx: number) => Math.max(-MAX_TILT, Math.min(MAX_TILT, dx / 20));
 function SwipeCard({ deck, item, under, source, onDecide, onOpen }: CardProps) {
   const card = useRef<HTMLDivElement>(null);
   const stamp = useRef<HTMLDivElement>(null);
-  const drag = useRef({ active: false, start: 0, dx: 0 });
+  const drag = useRef({ active: false, start: 0, dx: 0, past: false });
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Decided some other way while flying off: that decision must not be applied
@@ -96,7 +96,7 @@ function SwipeCard({ deck, item, under, source, onDecide, onOpen }: CardProps) {
     if (under || leaving.current) return;
     if ((e.target as Element).closest('button') || e.button !== 0) return;
     e.preventDefault();
-    drag.current = { active: true, start: e.clientX, dx: 0 };
+    drag.current = { active: true, start: e.clientX, dx: 0, past: false };
     card.current!.setPointerCapture(e.pointerId);
     card.current!.classList.add('dragging');
     deck.current!.classList.add('tracking');
@@ -106,6 +106,11 @@ function SwipeCard({ deck, item, under, source, onDecide, onOpen }: CardProps) {
     const state = drag.current;
     if (!state.active) return;
     state.dx = e.clientX - state.start;
+    const past = Math.abs(state.dx) > threshold();
+    if (past !== state.past) {
+      state.past = past;
+      window.sorta.device?.haptic();
+    }
     card.current!.style.transform = `translateX(${state.dx}px) rotate(${tilt(state.dx)}deg)`;
     stamp.current!.textContent = state.dx < 0 ? 'REMOVE' : 'KEEP';
     stamp.current!.className = `stamp ${state.dx < 0 ? 'remove' : 'keep'}`;

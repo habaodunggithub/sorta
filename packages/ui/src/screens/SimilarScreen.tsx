@@ -3,6 +3,7 @@ import { LinkButton, Primary, Secondary } from '../components/Buttons';
 import { Empty } from '../components/Empty';
 import { Hero } from '../components/Hero';
 import { Icon } from '../components/Icon';
+import { Thumbnail } from '../components/Thumbnail';
 
 interface Props {
   view: GroupView;
@@ -19,19 +20,6 @@ interface Props {
   onCompare: () => void;
   onGroups: () => void;
   onRescan: () => void;
-}
-
-function Thumbnail({ item }: { item: DataItem }) {
-  const url = window.sorta.fileUrl(item.id);
-  if (item.kind === 'image') {
-    return <img src={url} alt={item.name} draggable={false} decoding="async" />;
-  }
-  if (item.kind === 'video') return <video src={`${url}#t=0.1`} preload="metadata" muted />;
-  return (
-    <span className="thumbfallback">
-      <Icon name="file" />
-    </span>
-  );
 }
 
 export function SimilarScreen({ view, members, selection, ...props }: Props) {
@@ -84,7 +72,7 @@ export function SimilarScreen({ view, members, selection, ...props }: Props) {
               title={item.relativePath}
               onClick={() => props.onToggle(item.id)}
             >
-              <Thumbnail item={item} />
+              <Thumbnail item={item} alt={item.name} fallback="thumbfallback" />
               {item.id === group.suggestedKeepId && <span className="suggested">Suggested</span>}
               <span className="check">{selected ? '✓' : '○'}</span>
               <div className="siminfo">

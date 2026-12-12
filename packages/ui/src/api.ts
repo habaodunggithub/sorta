@@ -7,6 +7,8 @@ export interface Folder {
   /** False when the folder cannot be read, e.g. an unplugged drive. */
   available: boolean;
   subfolders: boolean;
+  /** The source is not a folder, so there are no subfolders to switch off. */
+  fixedSubfolders?: boolean;
 }
 
 export interface Snapshot {
@@ -29,6 +31,8 @@ export interface ScanProgress {
 export interface Blocker {
   itemId: string;
   reason: string;
+  /** Can be moved once the user allows access to all files (phones only). */
+  needsAccess?: boolean;
 }
 
 export interface RemovalResult {
@@ -68,7 +72,44 @@ export interface AppChoice {
   isDefault: boolean;
 }
 
+/** A folder of the phone's media library that can be added. */
+export interface Album {
+  id: string;
+  name: string;
+  /** Below shared storage, "/" separated. */
+  path: string;
+  count: number;
+  added: boolean;
+}
+
+export type Albums =
+  /** `canShowMore`: folders with documents appear once all files are allowed. */
+  { albums: Album[]; canShowMore: boolean } | { problem: string };
+
+/** What a phone does differently. Absent on the desktop. */
+export interface DeviceApi {
+  /** Asks for photo access, then lists the folders of the media library. */
+  albums(): Promise<Albums>;
+  /** Adds one folder of the library, or all photos, videos and audio for null. */
+  addLibrary(albumId: string | null): Promise<AddFolderResult>;
+  /** Opens the system setting that lets documents be moved to Trash. */
+  requestAllFiles(): Promise<boolean>;
+  /** Offers the file to other apps. Resolves to why it was not. */
+  openExternally(itemId: string): Promise<string | null>;
+  /** A copy of a picture no larger than a card needs. */
+  cardUrl(itemId: string): string;
+  /** A small picture of a photo or video. */
+  thumbUrl(itemId: string): string;
+  /** The system's back gesture or button. */
+  onBack(listener: () => void): () => void;
+  /** Leaves the app, keeping it running. */
+  exit(): void;
+  setDark(dark: boolean): void;
+  haptic(): void;
+}
+
 export interface SortaApi {
+  device?: DeviceApi;
   /** Scans one added folder again, or all of them. */
   load(folderId?: string): Promise<Snapshot>;
   cancelScan(): Promise<void>;
@@ -93,7 +134,8 @@ export interface SortaApi {
   readText(itemId: string): Promise<string>;
   exactDuplicates(itemIds: string[]): Promise<string[][]>;
   fingerprints(itemIds: string[]): Promise<Record<string, ImageFingerprint>>;
-  saveFingerprint(itemId: string, fingerprint: ImageFingerprint): Promise<void>;
+  /** May resolve to a corrected print, when the pixels came from a smaller copy. */
+  saveFingerprint(itemId: string, fingerprint: ImageFingerprint): Promise<ImageFingerprint | void>;
   /** Contents of a scanned folder or ZIP. */
   inspectItem(itemId: string): Promise<Listing | null>;
   /** Lets the user pick any folder or ZIP to look inside, read-only. */

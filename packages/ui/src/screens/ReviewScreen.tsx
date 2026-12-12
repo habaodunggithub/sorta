@@ -3,6 +3,7 @@ import { Primary, Secondary } from '../components/Buttons';
 import { Empty } from '../components/Empty';
 import { Hero } from '../components/Hero';
 import { Icon } from '../components/Icon';
+import { Thumbnail } from '../components/Thumbnail';
 import { TypePicker } from '../components/TypePicker';
 
 interface Props {
@@ -31,20 +32,6 @@ interface Props {
   onConfirm: () => void;
   onOpenTrash: () => void;
   onResults: () => void;
-}
-
-function Thumbnail({ item }: { item: DataItem }) {
-  if (item.kind === 'image') {
-    return <img src={window.sorta.fileUrl(item.id)} alt="" loading="lazy" decoding="async" />;
-  }
-  if (item.kind === 'video') {
-    return <video src={`${window.sorta.fileUrl(item.id)}#t=0.1`} preload="metadata" muted />;
-  }
-  return (
-    <span className="filemini">
-      <Icon name={item.kind === 'folder' ? 'folder' : 'file'} />
-    </span>
-  );
 }
 
 export function ReviewScreen(props: Props) {
@@ -80,7 +67,7 @@ export function ReviewScreen(props: Props) {
                     onChange={(e) => props.onSelect(item.id, e.target.checked)}
                   />
                   <button className="review-open" onClick={() => props.onOpen(item)}>
-                    <Thumbnail item={item} />
+                    <Thumbnail item={item} fallback="filemini" lazy />
                     <div>
                       <strong>{item.name}</strong>
                       <small>

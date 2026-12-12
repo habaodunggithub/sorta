@@ -4,6 +4,8 @@ import { Hero } from '../components/Hero';
 import { Icon } from '../components/Icon';
 
 export function WelcomeScreen({ onChooseFolder }: { onChooseFolder: () => void }) {
+  // Nothing can be dragged onto a phone app.
+  const phone = !!window.sorta.device;
   return (
     <>
       <Hero
@@ -19,8 +21,12 @@ export function WelcomeScreen({ onChooseFolder }: { onChooseFolder: () => void }
       >
         <div className="drop-target">
           <Icon name="folder" />
-          <h4>Drop a folder here</h4>
-          <p>Or choose a folder from your computer.</p>
+          <h4>{phone ? 'Add your photos or a folder' : 'Drop a folder here'}</h4>
+          <p>
+            {phone
+              ? 'Choose what Sorta may look at on this phone.'
+              : 'Or choose a folder from your computer.'}
+          </p>
           <Primary onClick={onChooseFolder}>Choose folder</Primary>
         </div>
         <span className="demo-label">Everything stays on this device.</span>

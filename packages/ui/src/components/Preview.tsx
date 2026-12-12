@@ -68,6 +68,7 @@ export function Preview(props: PreviewProps) {
     return (
       <VideoPreview
         url={window.sorta.fileUrl(item.id)}
+        poster={window.sorta.device?.cardUrl(item.id)}
         frame={props.frame}
         onError={() => setBroken(true)}
         onResolution={props.onResolution}
@@ -103,7 +104,7 @@ function Content({ item, detail, onError, ...rest }: PreviewProps & { onError: (
     case 'image':
       return (
         <img
-          src={url}
+          src={(!detail && window.sorta.device?.cardUrl(item.id)) || url}
           alt={item.name}
           draggable={false}
           onError={onError}

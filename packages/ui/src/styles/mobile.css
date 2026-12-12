@@ -1,0 +1,285 @@
+/*
+ * What a real phone needs on top of the design's mobile layout: the whole screen
+ * instead of a drawn handset, the system bars, touch, and the owner's changes that
+ * were made for the desktop layout. Visual styling belongs to the design file.
+ * `--inset-*` are the sizes of the system bars, set by the app.
+ */
+
+/* The app is the screen: it never scrolls as a whole, only the part between the bars. */
+.app.meadow.mobile {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: clip;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+.app.meadow.mobile .apphead {
+  flex: none;
+  padding: calc(var(--inset-top, 0px) + 10px) calc(var(--inset-right, 0px) + 16px) 6px
+    calc(var(--inset-left, 0px) + 16px);
+}
+
+.app.meadow.mobile .shell {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+}
+
+/* Full width, so that a card being dragged is only cut off by the screen. */
+.app.meadow.mobile .main {
+  flex: 1;
+  width: 100%;
+  max-width: 560px;
+  min-height: 0;
+  margin-inline: auto;
+  padding: 0 calc(var(--inset-right, 0px) + 13px) 0 calc(var(--inset-left, 0px) + 13px);
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+
+.app.meadow.mobile .main > * {
+  flex-shrink: 0;
+}
+
+.app.meadow.mobile .main > :is(.mobilefilter, .hero, .progress, .group-tools, .review-tools) {
+  align-self: stretch;
+}
+
+.app.meadow.mobile .mobilefilter {
+  margin: 4px 0 8px;
+  width: auto;
+}
+
+.app.meadow.mobile .mobilefilter .pill > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app.meadow.mobile .mobilefilter .iconbtn {
+  flex: none;
+  align-self: center;
+}
+
+.app.meadow.mobile .mobilebar {
+  flex: none;
+  align-self: center;
+  width: calc(100% - 24px);
+  max-width: 536px;
+  margin: 8px 0 calc(var(--inset-bottom, 0px) + 8px);
+}
+
+.app.meadow.mobile .mobilebar button {
+  min-width: 76px;
+}
+
+/*
+ * Swiping: everything fits without scrolling, Remove, Undo and Keep stay at the
+ * bottom at one width, and no card reaches them.
+ */
+.app.meadow.mobile .main:has(> .deck) {
+  overflow: visible;
+}
+
+.app.meadow.mobile .main > .deck {
+  align-self: center;
+  margin-bottom: 8px;
+}
+
+.app.meadow.mobile .main > .deck + .actions {
+  align-self: center;
+  width: 100%;
+  max-width: 520px;
+  margin: auto 0 0;
+}
+
+.app.meadow.mobile .filecard {
+  /* The drag decides; the page must not take it for scrolling. */
+  touch-action: none;
+}
+
+/* A tall photo is narrower than its card, which has to hold the file's name. */
+.app.meadow.mobile .deck .filecard > .preview.media-fit:not(:has(video)) {
+  width: var(--fit-width, 100%);
+}
+
+.app.meadow.mobile img,
+.app.meadow.mobile video {
+  -webkit-user-drag: none;
+}
+
+.app.meadow.mobile .fileinfo strong {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/*
+ * A preview without a picture gives up height on a short phone, not the buttons;
+ * what it shows is trimmed to fit.
+ */
+.app.meadow.mobile .deck .filecard > .preview:not(.media-fit) {
+  min-height: 0;
+  max-height: var(--room, none);
+  container-type: size;
+}
+
+@container (max-height: 270px) {
+  .app.meadow.mobile .deck .container-preview :is(.container-mini, .container-emblem) {
+    display: none;
+  }
+
+  /* The room around "Preview unavailable" is set on the element itself. */
+  .app.meadow.mobile .deck .preview > div[style] {
+    padding: 8px !important;
+  }
+}
+
+/* Short screens: a smaller heading leaves the card its room. */
+@media (max-height: 740px) {
+  .app.meadow.mobile .hero {
+    margin: 0 0 8px;
+  }
+
+  .app.meadow.mobile .hero h2 {
+    margin: 2px 0;
+    font-size: 24px;
+    letter-spacing: -1px;
+  }
+
+  .app.meadow.mobile .progress {
+    margin-bottom: 8px;
+  }
+
+  .app.meadow.mobile .mobilebar button {
+    padding-block: 4px;
+    gap: 2px;
+  }
+}
+
+@media (max-height: 660px) {
+  .app.meadow.mobile .hero :is(.eyebrow, p) {
+    display: none;
+  }
+}
+
+/* The first thing to press must be on the screen without scrolling. */
+@media (max-height: 700px) {
+  .app.meadow.mobile .empty {
+    min-height: 0;
+    padding-block: 16px;
+  }
+
+  .app.meadow.mobile .empty > .brandmark {
+    display: none;
+  }
+
+  .app.meadow.mobile .empty h3 {
+    margin-block: 0;
+    font-size: 23px;
+  }
+
+  .app.meadow.mobile .empty > p {
+    margin-block: 4px;
+    font-size: 13px;
+  }
+
+  .app.meadow.mobile .drop-target {
+    padding-block: 12px;
+  }
+
+  .app.meadow.mobile .drop-target > .svgicon {
+    display: none;
+  }
+}
+
+/* The video controls fold into one row, still under the picture. */
+@media (max-height: 700px) {
+  .app.meadow.mobile .filecard > .videobar {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 2px 0;
+  }
+
+  .app.meadow.mobile .filecard .videokeys {
+    order: -1;
+    gap: 6px;
+  }
+
+  .app.meadow.mobile .filecard .videokeys .iconbtn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .app.meadow.mobile .filecard .videokeys .play {
+    width: 40px;
+    height: 40px;
+  }
+
+  .app.meadow.mobile .filecard .videoseek {
+    flex: 1;
+    min-width: 0;
+    gap: 6px;
+  }
+
+  /* The time line and the time passed stay; the length does not fit. */
+  .app.meadow.mobile .filecard .videoseek > span:last-of-type {
+    display: none;
+  }
+}
+
+/* Dialogs keep clear of the system bars. */
+.app.meadow.mobile .overlay {
+  padding: calc(var(--inset-top, 0px) + 12px) 12px calc(var(--inset-bottom, 0px) + 12px);
+}
+
+.app.meadow.mobile .overlay .modal {
+  max-height: 100%;
+}
+
+.app.meadow.mobile .overlay .modal:is(.preview-modal, .structure-modal) {
+  height: 100%;
+}
+
+/*
+ * The frame and its tools keep their natural height and the dialog scrolls;
+ * centring them in a shorter box cut off the top of a document.
+ */
+.app.meadow.mobile .preview-modal .preview-workspace {
+  flex: none;
+  justify-content: flex-start;
+}
+
+.app.meadow.mobile .modal .sourcebtn small {
+  overflow-wrap: anywhere;
+}
+
+.app.meadow.mobile .modal .warn + .secondary {
+  margin-top: 8px;
+}
+
+/* Over the bottom bar as in the design, and never in the way of a tap. */
+.app.meadow.mobile .toast {
+  bottom: calc(var(--inset-bottom, 0px) + 22px);
+  pointer-events: none;
+  max-width: calc(100% - 24px);
+  white-space: normal;
+  text-align: center;
+  width: max-content;
+}
+
+/* A tap must not leave a button looking hovered. */
+@media (hover: none) {
+  .app.meadow.mobile button:not(:disabled):hover:is(.act, .primary, .iconbtn, .similarcard) {
+    filter: none;
+  }
+}

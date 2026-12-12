@@ -8,6 +8,8 @@ import { useEffect, type RefObject } from 'react';
 
 /** Narrowest card that still fits the video controls. */
 const CONTROLS_WIDTH = 340;
+/** Narrowest card on a phone: a name and its details still read in two lines. */
+const NAME_WIDTH = 240;
 /** How much smaller than the top card the next one waits. */
 const WAITING_SCALE = 0.9;
 
@@ -69,18 +71,35 @@ function cardWidth(card: HTMLElement, space: Space): number | null {
   // The video controls take height that the picture must leave free.
   const bar = card.querySelector<HTMLElement>(':scope > .videobar');
   // The prototype's limit, tightened when a long name or the controls need more room.
+  // The room the prototype leaves below the card for the buttons and the bar.
+  const mobile = isMobile(card);
+  const reserve = mobile ? 245 : 235;
   const cap = Math.max(
-    150,
+    // A short phone has less to give than any desktop window.
+    mobile ? 90 : 150,
     Math.min(
-      window.innerHeight - space.top - 235 - (bar?.offsetHeight ?? 0),
+      window.innerHeight - space.top - reserve - (bar?.offsetHeight ?? 0),
       space.height - (card.offsetHeight - preview.offsetHeight),
     ),
   );
   const mediaWidth = Math.floor(cap * ratio);
   // A tall video keeps its shape inside a card that is wider than the picture.
   if (bar) put(preview, '--fit-media', `${mediaWidth}px`);
-  const narrowest = bar ? CONTROLS_WIDTH : 0;
+  // So does a tall photo on a phone, where the name needs more room than it.
+  else if (mobile) put(preview, '--fit-width', `${mediaWidth}px`);
+  const narrowest = bar ? CONTROLS_WIDTH : mobile ? NAME_WIDTH : 0;
   return Math.min(space.width, Math.max(narrowest, Math.floor(cap * ratio + padding)));
+}
+
+/**
+ * A preview without a picture has a fixed height in the design. On a short phone
+ * it gives up height, so that the buttons keep their place.
+ */
+function limitPreview(card: HTMLElement, room: number): void {
+  const preview = card.querySelector<HTMLElement>(':scope > .preview:not(.media-fit)');
+  if (!preview) return;
+  const rest = card.offsetHeight - preview.offsetHeight;
+  put(preview, '--room', `${Math.floor(Math.max(90, room - rest))}px`);
 }
 
 /**
@@ -91,6 +110,8 @@ export function fitDeck(deck: HTMLElement): void {
   sizeDeck(deck);
   sizeDeck(deck);
 }
+
+const isMobile = (element: Element) => !!element.closest('.app.mobile');
 
 function sizeDeck(deck: HTMLElement): void {
   const main = deck.closest<HTMLElement>('.main');
@@ -112,9 +133,12 @@ function sizeDeck(deck: HTMLElement): void {
       put(deck, '--fit-deck', `${width}px`);
     }
   }
-  if (!under) return;
-  put(under, '--own', `${cardWidth(under, space) ?? main.clientWidth}px`);
-  if (!top) return;
+  if (under) put(under, '--own', `${cardWidth(under, space) ?? main.clientWidth}px`);
+  if (isMobile(deck)) {
+    if (top) limitPreview(top, space.height);
+    if (under) limitPreview(under, space.height);
+  }
+  if (!under || !top) return;
   // Small enough to hide behind the top card, whatever its own shape.
   const scale =
     WAITING_SCALE *
@@ -135,17 +159,24 @@ function layout(app: HTMLElement): void {
 
     const compare = preview.closest<HTMLElement>('.compare-grid');
     const workspace = preview.closest<HTMLElement>('.preview-workspace');
+    const mobile = isMobile(preview);
     if (compare) {
       const card = preview.parentElement!;
-      const column = (compare.clientWidth - 14) / 2;
-      const height = Math.max(125, compare.clientHeight - 110);
+      // A phone shows the two files one above the other.
+      const column = mobile ? compare.clientWidth - 8 : (compare.clientWidth - 14) / 2;
+      const height = Math.max(
+        125,
+        mobile ? Math.min(270, viewport * 0.35) : compare.clientHeight - 110,
+      );
       mark(card, 'media-compare');
       put(card, '--fit-card', `${Math.floor(Math.min(column, height * ratio + 22))}px`);
     } else if (workspace) {
       const tools = workspace.querySelector<HTMLElement>('.preview-tools');
       const controls = workspace.querySelector<HTMLElement>('.videobar')?.offsetHeight ?? 0;
       const used = (tools?.offsetHeight ?? 0) + controls;
-      const height = Math.max(140, workspace.clientHeight - used - 24);
+      const height = mobile
+        ? Math.min(viewport * 0.48, 420) - controls
+        : Math.max(140, workspace.clientHeight - used - 24);
       put(
         preview,
         '--fit-width',
@@ -162,8 +193,10 @@ function layout(app: HTMLElement): void {
   const gap = parseFloat(style.columnGap) || 14;
   const rows = Math.ceil(cards.length / columns);
   const widest = (group.clientWidth - (columns - 1) * gap) / columns;
-  const short = viewport <= 800;
-  const free = viewport - group.getBoundingClientRect().top - (short ? 175 : 185);
+  const mobile = isMobile(group);
+  const short = viewport <= 800 && !mobile;
+  const reserve = mobile ? 180 : short ? 175 : 185;
+  const free = viewport - group.getBoundingClientRect().top - reserve;
   const cap = Math.max(
     100,
     Math.min(370, (free - (rows - 1) * gap) / Math.max(1, rows) - (short ? 36 : 44)),

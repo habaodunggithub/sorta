@@ -105,9 +105,9 @@ export function SwipeScreen(props: Props) {
         </button>
       </div>
       <div className="hint">
-        <span>← Remove · → Keep</span>
+        <span>{window.sorta.device ? 'Swipe left or right' : '← Remove · → Keep'}</span>
         <button className="linkbtn" onClick={() => onDecide('skip')}>
-          Skip (Space)
+          {window.sorta.device ? 'Skip' : 'Skip (Space)'}
         </button>
       </div>
     </>

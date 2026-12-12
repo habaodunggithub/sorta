@@ -39,10 +39,10 @@ export async function findGroups(
       for (const [done, item] of missing.entries()) {
         signal.throwIfAborted();
         onProgress({ done, total: missing.length });
-        const print = await ask(worker, window.sorta.fileUrl(item.id));
+        const url = window.sorta.device?.thumbUrl(item.id) ?? window.sorta.fileUrl(item.id);
+        const print = await ask(worker, url);
         if (!print) continue;
-        prints.set(item.id, print);
-        await window.sorta.saveFingerprint(item.id, print);
+        prints.set(item.id, (await window.sorta.saveFingerprint(item.id, print)) ?? print);
       }
     } finally {
       worker.terminate();

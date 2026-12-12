@@ -1,15 +1,7 @@
 import type { KindFilter } from '@sorta/core';
-import type { IconName } from '../design/icons';
 import { Icon } from './Icon';
+import { NavButtons, type Mode } from './NavButtons';
 import { TypePicker } from './TypePicker';
-
-export type Mode = 'swipe' | 'similar' | 'review';
-
-const NAV: [Mode, IconName, string][] = [
-  ['swipe', 'swipe', 'Swipe'],
-  ['similar', 'similar', 'Similar'],
-  ['review', 'review', 'Review'],
-];
 
 interface Props {
   mode: Mode;
@@ -27,20 +19,7 @@ export function Sidebar(props: Props) {
     <aside className="side">
       <div className="eyebrow">Workspace</div>
       <nav className="nav">
-        {NAV.map(([value, icon, label]) => (
-          <button
-            key={value}
-            className={props.mode === value ? 'on' : ''}
-            aria-current={props.mode === value ? 'page' : undefined}
-            onClick={() => props.onMode(value)}
-          >
-            <Icon name={icon} />
-            {label}
-            {value === 'review' && props.pendingCount > 0 && (
-              <span className="count">{props.pendingCount}</span>
-            )}
-          </button>
-        ))}
+        <NavButtons mode={props.mode} pendingCount={props.pendingCount} onMode={props.onMode} />
       </nav>
       <div className="eyebrow">Data source</div>
       <div className="sourcebox">

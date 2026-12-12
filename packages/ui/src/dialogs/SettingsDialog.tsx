@@ -38,12 +38,14 @@ export function SettingsDialog({ dark, onDark, ...actions }: Props) {
         <Secondary onClick={actions.onResetSession}>Reset session</Secondary>
         <Secondary onClick={actions.onClearCache}>Clear cache</Secondary>
       </div>
-      <div className="setting-row">
-        <div>
-          <b>Keyboard shortcuts</b>
-          <small>← Remove · → Keep · Space Skip · Ctrl/⌘ Z Undo · Esc Close</small>
+      {!window.sorta.device && (
+        <div className="setting-row">
+          <div>
+            <b>Keyboard shortcuts</b>
+            <small>← Remove · → Keep · Space Skip · Ctrl/⌘ Z Undo · Esc Close</small>
+          </div>
         </div>
-      </div>
+      )}
       <div style={{ display: 'flex', gap: 15, alignItems: 'center', marginTop: 20 }}>
         <img src={brandmark} alt="Sorta" width="60" />
         <div>

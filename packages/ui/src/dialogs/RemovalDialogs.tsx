@@ -11,13 +11,16 @@ interface ConfirmProps {
   folders: number;
   bytes: number;
   blocked: Blocker[];
+  /** Offered on a phone when some files need access to all files. */
+  onAllow?: () => void;
   onConfirm: () => void;
   onClose: () => void;
 }
 
 export function ConfirmDialog({ count, folders, bytes, ...props }: ConfirmProps) {
-  const { blocked, onConfirm, onClose } = props;
+  const { blocked, onAllow, onConfirm, onClose } = props;
   const noun = folders > 0 ? 'item' : 'file';
+  const locked = blocked.filter((blocker) => blocker.needsAccess).length;
   return (
     <Modal heading="Move to Trash?" onClose={onClose}>
       <p>
@@ -25,6 +28,7 @@ export function ConfirmDialog({ count, folders, bytes, ...props }: ConfirmProps)
           {plural(count, noun)} ({formatSize(bytes)})
         </b>{' '}
         will be moved to your system Trash. You can restore successful items from there.
+        {window.sorta.device && ' Android empties them from the Trash after 30 days.'}
       </p>
       {folders > 0 && (
         <div className="warn">
@@ -36,6 +40,9 @@ export function ConfirmDialog({ count, folders, bytes, ...props }: ConfirmProps)
           {plural(blocked.length, noun)} cannot be moved to Trash and will remain untouched;
           permanent deletion is not offered. {blocked[0]!.reason}
         </div>
+      )}
+      {locked > 0 && onAllow && (
+        <Secondary onClick={onAllow}>Allow access to move {plural(locked, noun)}</Secondary>
       )}
       <div className="modal-actions">
         <Secondary onClick={onClose}>Cancel</Secondary>

@@ -13,9 +13,12 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AppChoice, Blocker, Listing, RemovalResult } from './api';
 import { Icon } from './components/Icon';
+import { MobileFilters } from './components/MobileFilters';
+import { NavButtons, type Mode } from './components/NavButtons';
 import { SessionSummary } from './components/SessionSummary';
-import { Sidebar, type Mode } from './components/Sidebar';
+import { Sidebar } from './components/Sidebar';
 import brandmark from './design/assets/brandmark.png';
+import { AddFolderDialog } from './dialogs/AddFolderDialog';
 import { CompareDialog } from './dialogs/CompareDialog';
 import { FiltersDialog, NO_FILTERS, type Filters } from './dialogs/FiltersDialog';
 import { FolderFilterDialog } from './dialogs/FolderFilterDialog';
@@ -44,6 +47,7 @@ import { WelcomeScreen } from './screens/WelcomeScreen';
 
 type Dialog =
   | { type: 'sources' | 'settings' | 'filters' | 'compare' | 'groups' }
+  | { type: 'add'; fromSources: boolean }
   | { type: 'reviewFolders' | 'cancelPlan' | 'removing' | 'results' }
   | { type: 'confirm'; blocked: Blocker[] }
   | { type: 'preview'; item: DataItem }
@@ -71,6 +75,8 @@ const TOASTS: Record<Decision, string> = {
 };
 
 export function App() {
+  // Set on a phone, which gets the design's mobile layout.
+  const device = window.sorta.device;
   const library = useLibrary();
   const { folders, items, session, scanning, decide, undo, notify } = library;
   const [mode, setMode] = useState<Mode>('swipe');
@@ -98,6 +104,7 @@ export function App() {
     app.current?.querySelectorAll<HTMLVideoElement>('.shell video').forEach((v) => v.pause());
   }, [dialogOpen]);
   useEffect(() => window.sorta.onRemovalProgress((done, total) => setRemoval({ done, total })), []);
+  useEffect(() => device?.setDark(dark), [device, dark]);
 
   // A folder that was removed is no longer a valid selection.
   const folder = folders.find((f) => f.id === folderId);
@@ -200,6 +207,11 @@ export function App() {
     const added = await library.addFolder(request);
     if (added) setFolderId(added);
   };
+  // A phone first asks what kind of folder to add.
+  const chooseFolder = (fromSources = false) => {
+    if (device) setDialog({ type: 'add', fromSources });
+    else void addFolder();
+  };
 
   const dragging = useFileDrop((files) => {
     for (const file of files) void addFolder(() => window.sorta.addDroppedFolder(file));
@@ -226,6 +238,11 @@ export function App() {
   const askConfirm = async () => {
     const blocked = await window.sorta.preflight(pending.map((item) => item.id));
     setDialog({ type: 'confirm', blocked });
+  };
+
+  const allowAllFiles = async () => {
+    await device?.requestAllFiles();
+    await askConfirm();
   };
 
   const confirmRemoval = async () => {
@@ -263,8 +280,40 @@ export function App() {
   };
 
   const openTrash = async () => {
-    if (!(await window.sorta.openTrash())) notify('Open your file manager to see the Trash');
+    if (await window.sorta.openTrash()) return;
+    notify(
+      device
+        ? 'Open your Photos or Files app to see the Trash'
+        : 'Open your file manager to see the Trash',
+    );
   };
+
+  const openElsewhere = async (item: DataItem) => {
+    if (!device) return chooseApp(item);
+    const problem = await device.openExternally(item.id);
+    if (problem) notify(problem);
+  };
+
+  // Android's back closes what is open, then returns to Swipe, then leaves.
+  const back = () => {
+    const menu = app.current?.querySelector('[aria-haspopup][aria-expanded="true"]');
+    if (menu) {
+      const target = document.activeElement ?? menu;
+      return target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    }
+    if (dialog) {
+      if (dialog.type === 'removing') return;
+      if (dialog.type === 'add' && dialog.fromSources) return setDialog({ type: 'sources' });
+      return close();
+    }
+    if (mode !== 'swipe') return setMode('swipe');
+    device?.exit();
+  };
+  const backRef = useRef(back);
+  useEffect(() => {
+    backRef.current = back;
+  });
+  useEffect(() => device?.onBack(() => backRef.current()), [device]);
 
   const resetSession = () => {
     close();
@@ -328,7 +377,7 @@ export function App() {
           />
         );
       }
-      if (folders.length === 0) return <WelcomeScreen onChooseFolder={() => void addFolder()} />;
+      if (folders.length === 0) return <WelcomeScreen onChooseFolder={() => chooseFolder()} />;
     }
     if (mode === 'review') {
       return (
@@ -441,7 +490,7 @@ export function App() {
   return (
     <div
       ref={app}
-      className={dark ? 'app meadow dark' : 'app meadow'}
+      className={['app meadow', device && 'mobile', dark && 'dark'].filter(Boolean).join(' ')}
       onMouseDown={ignoreMouseFocus}
     >
       <header className="apphead">
@@ -476,7 +525,18 @@ export function App() {
           onKind={setKind}
           onFilters={() => setDialog({ type: 'filters' })}
         />
-        <section className="main">{main()}</section>
+        <section className="main">
+          {device && (
+            <MobileFilters
+              folderName={folder?.name ?? null}
+              kind={kind}
+              onSources={() => setDialog({ type: 'sources' })}
+              onKind={setKind}
+              onFilters={() => setDialog({ type: 'filters' })}
+            />
+          )}
+          {main()}
+        </section>
         <SessionSummary stats={stats} onReview={() => setMode('review')} />
       </div>
       <footer className="footer">
@@ -487,6 +547,11 @@ export function App() {
         </span>
         <span>Less clutter. More clarity.</span>
       </footer>
+      {device && (
+        <nav className="mobilebar">
+          <NavButtons mode={mode} pendingCount={pending.length} onMode={setMode} />
+        </nav>
+      )}
 
       {dialog?.type === 'sources' && (
         <SourcesDialog
@@ -500,8 +565,17 @@ export function App() {
           onSubfolders={library.setSubfolders}
           onRescan={(id) => void rescan(id)}
           onRemove={(id) => void library.removeFolder(id)}
-          onAdd={() => void addFolder()}
+          onAdd={() => chooseFolder(true)}
           onInspect={() => setDialog({ type: 'inspect', listing: null })}
+          onClose={close}
+        />
+      )}
+      {dialog?.type === 'add' && device && (
+        <AddFolderDialog
+          device={device}
+          onLibrary={(albumId) => void addFolder(() => device.addLibrary(albumId))}
+          onFolder={() => void addFolder()}
+          onBack={dialog.fromSources ? () => setDialog({ type: 'sources' }) : undefined}
           onClose={close}
         />
       )}
@@ -510,11 +584,14 @@ export function App() {
           item={dialog.item}
           source={sourceName(dialog.item)}
           onShowInFolder={() =>
-            void window.sorta
-              .showInFolder(dialog.item.id)
-              .then((shownIt) => !shownIt && notify('This file is no longer there'))
+            void window.sorta.showInFolder(dialog.item.id).then((shownIt) => {
+              if (shownIt) return;
+              notify(
+                device ? 'Open your Files app to find this file' : 'This file is no longer there',
+              );
+            })
           }
-          onOpenWith={() => void chooseApp(dialog.item)}
+          onOpenWith={() => void openElsewhere(dialog.item)}
           onClose={close}
         />
       )}
@@ -591,6 +668,7 @@ export function App() {
           folders={pending.filter((item) => item.kind === 'folder').length}
           bytes={stats.removeBytes}
           blocked={dialog.blocked}
+          onAllow={device ? () => void allowAllFiles() : undefined}
           onConfirm={() => void confirmRemoval()}
           onClose={close}
         />
