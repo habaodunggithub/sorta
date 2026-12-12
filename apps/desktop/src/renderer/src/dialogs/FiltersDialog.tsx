@@ -1,7 +1,10 @@
 import type { SortOrder } from '@sorta/core';
 import { useState } from 'react';
 import { Primary, Secondary } from '../components/Buttons';
+import { DateField } from '../components/DateField';
+import { GlassSelect } from '../components/GlassSelect';
 import { Modal } from '../components/Modal';
+import { NumberField } from '../components/NumberField';
 
 export interface Filters {
   sort: SortOrder;
@@ -13,11 +16,11 @@ export interface Filters {
 
 export const NO_FILTERS: Filters = { sort: 'newest', minSize: 0, modifiedAfter: '' };
 
-const SORTS: [SortOrder, string][] = [
-  ['newest', 'Newest first'],
-  ['oldest', 'Oldest first'],
-  ['largest', 'Largest first'],
-  ['name', 'Name A–Z'],
+const SORTS: { value: SortOrder; label: string }[] = [
+  { value: 'newest', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'largest', label: 'Largest first' },
+  { value: 'name', label: 'Name A–Z' },
 ];
 
 interface Props {
@@ -31,38 +34,31 @@ export function FiltersDialog({ filters, onApply, onReset, onClose }: Props) {
   const [draft, setDraft] = useState(filters);
   const [minSize, setMinSize] = useState(String(filters.minSize));
   return (
-    <Modal heading="Sort & filters" onClose={onClose}>
-      <label className="control-label">
+    // Its menu and calendar may reach past the edge of the dialog.
+    <Modal heading="Sort & filters" className="filters-modal" onClose={onClose}>
+      <div className="control-label">
         Sort order
-        <select
-          value={draft.sort}
-          onChange={(e) => setDraft({ ...draft, sort: e.target.value as SortOrder })}
-        >
-          {SORTS.map(([value, text]) => (
-            <option key={value} value={value}>
-              {text}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="control-label">
+        <div className="field">
+          <GlassSelect
+            label="Sort order"
+            value={draft.sort}
+            options={SORTS}
+            onChange={(sort) => setDraft({ ...draft, sort })}
+          />
+        </div>
+      </div>
+      <div className="control-label">
         Minimum size (MB)
-        <input
-          type="number"
-          min="0"
-          step="0.1"
-          value={minSize}
-          onChange={(e) => setMinSize(e.target.value)}
-        />
-      </label>
-      <label className="control-label">
+        <NumberField label="Minimum size" value={minSize} onChange={setMinSize} />
+      </div>
+      <div className="control-label">
         Modified on or after
-        <input
-          type="date"
+        <DateField
+          label="Modified on or after"
           value={draft.modifiedAfter}
-          onChange={(e) => setDraft({ ...draft, modifiedAfter: e.target.value })}
+          onChange={(modifiedAfter) => setDraft({ ...draft, modifiedAfter })}
         />
-      </label>
+      </div>
       <div className="modal-actions">
         <Secondary onClick={onReset}>Reset</Secondary>
         <Primary onClick={() => onApply({ ...draft, minSize: Math.max(0, Number(minSize) || 0) })}>
