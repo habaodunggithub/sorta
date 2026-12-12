@@ -1,3 +1,4 @@
+import { licenses } from '@sorta/ui/licenses';
 import { pdfAssets } from '@sorta/ui/pdf-assets';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
@@ -5,7 +6,15 @@ import { defineConfig } from 'vite';
 // The Gradle build packs dist/web into the app's assets.
 export default defineConfig({
   base: './',
-  plugins: [react(), pdfAssets()],
+  plugins: [
+    react(),
+    pdfAssets(),
+    licenses({
+      notes: [
+        'AndroidX (androidx.activity, androidx.core, androidx.webkit) and the Kotlin standard library: Apache License 2.0, the same text as PDF.js below.',
+      ],
+    }),
+  ],
   resolve: {
     // Android's web view can lag behind; pdf.js ships a build that allows for it.
     alias: [

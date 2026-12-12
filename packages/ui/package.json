@@ -7,6 +7,10 @@
   "exports": {
     ".": "./src/mount.tsx",
     "./api": "./src/api.ts",
+    "./licenses": {
+      "types": "./licenses.d.mts",
+      "default": "./licenses.mjs"
+    },
     "./pdf-assets": {
       "types": "./pdf-assets.d.mts",
       "default": "./pdf-assets.mjs"
