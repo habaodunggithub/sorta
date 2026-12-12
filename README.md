@@ -46,7 +46,7 @@ To update, download the new AppImage and delete the old one.
 
 1. Open `Sorta-<version>-android.apk` on your phone.
 2. Allow your browser or file manager to install unknown apps when Android asks.
-3. Choose **Install**.
+3. Choose **Install**. If Google Play Protect warns about an unknown app, choose to install it anyway.
 
 To update, install the newer APK the same way; your decisions in the app are kept.
 
