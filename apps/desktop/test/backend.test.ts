@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { applyBatch, createBatch, emptySession, undo } from '@sorta/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { exactDuplicates, readText } from '../src/main/content';
@@ -148,6 +149,34 @@ describe('persistence', () => {
     expect(store.session()).toEqual(expected);
     store.undo();
     expect(store.session()).toEqual(undo(expected));
+  });
+});
+
+describe('upgrading', () => {
+  it('opens a database made by the first version without losing decisions', () => {
+    const path = join(base, 'old.db');
+    const old = new DatabaseSync(path);
+    old.exec(`
+      CREATE TABLE folders (id TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE);
+      CREATE TABLE items (
+        id TEXT PRIMARY KEY, folder_id TEXT NOT NULL, path TEXT NOT NULL UNIQUE,
+        relative_path TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL,
+        mtime_ns TEXT NOT NULL, modified_ms INTEGER NOT NULL, ino TEXT NOT NULL,
+        dev TEXT NOT NULL, sha256 TEXT, fingerprint TEXT);
+      CREATE TABLE decisions (item_id TEXT PRIMARY KEY, decision TEXT NOT NULL);
+      INSERT INTO folders VALUES ('f', '/somewhere');
+      INSERT INTO items VALUES
+        ('i', 'f', '/somewhere/a', 'a', 'a', 1, '1', 1, '1', '1', NULL, NULL);
+      INSERT INTO decisions VALUES ('i', 'keep');
+    `);
+    old.close();
+
+    const upgraded = new Store(path);
+    expect(upgraded.folders()).toEqual([{ id: 'f', path: '/somewhere', subfolders: true }]);
+    expect(upgraded.item('i')).toMatchObject({ name: 'a', tree: null });
+    expect(upgraded.session().decisions).toEqual({ i: 'keep' });
+    upgraded.close();
+    new Store(path).close();
   });
 });
 
