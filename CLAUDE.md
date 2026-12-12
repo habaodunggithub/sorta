@@ -30,6 +30,6 @@ The owner designs them; do not invent new screens. Keep the list in `docs/design
 ## Workflow
 
 - Private GitHub repo `sorta`. `main` is always green.
-- One branch per unit of work (`feat/…`, `fix/…`, `chore/…`), merged through a pull request after CI passes. Use merge commits so the individual commits stay.
+- One branch per unit of work (`feat/…`, `fix/…`, `chore/…`) with a pull request. The owner reviews and merges; Claude does not merge or delete branches. Use merge commits so the individual commits stay.
 - Conventional Commits with a scope: `type(scope): message`. Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore. Scopes: core, main, preload, ui, app, repo, ci, docs, design.
 - Update this file when a convention or decision changes.
