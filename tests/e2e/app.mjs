@@ -453,7 +453,8 @@ try {
   await page.keyboard.press('Escape');
   assert.equal(await dialog.count(), 1, 'Escape closes the menu, not the dialog');
   await sort.click();
-  await dialog.getByRole('option', { name: 'Largest first' }).click();
+  // The menu floats outside the dialog, where it can blur what is behind it.
+  await page.getByRole('option', { name: 'Largest first' }).click();
   assert.match(await sort.textContent(), /Largest first/);
 
   const minimum = dialog.getByRole('spinbutton', { name: 'Minimum size' });
@@ -469,14 +470,14 @@ try {
   await date.click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: join(output, 'e2e-filters-date.png') });
-  await dialog.getByRole('button', { name: 'Next year' }).click();
-  await dialog.locator('[data-day]:not(.other)').first().click();
+  await page.getByRole('button', { name: 'Next year' }).click();
+  await page.locator('.calendar [data-day]:not(.other)').first().click();
   assert.doesNotMatch(await date.textContent(), /Any date/);
   await dialog.getByRole('button', { name: 'Apply filters' }).click();
   assert.equal(await shown(), 0, 'nothing is that recent');
   await filters();
   await date.click();
-  await dialog.getByRole('button', { name: 'Today' }).click();
+  await page.getByRole('button', { name: 'Today' }).click();
   await dialog.getByRole('button', { name: 'Apply filters' }).click();
   assert.equal(await shown(), total);
   await filters();
