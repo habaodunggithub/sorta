@@ -4,3 +4,5 @@
 *.jpeg binary
 *.icns binary
 *.ico binary
+*.heic binary
+*.webp binary

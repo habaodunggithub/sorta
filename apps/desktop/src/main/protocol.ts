@@ -4,7 +4,8 @@ import { extname, join, normalize, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { protocol } from 'electron';
 import { readableItem } from './content';
-import type { Store } from './db';
+import type { ItemRecord, Store } from './db';
+import { needsConversion } from './pictures';
 
 export const SCHEME = 'sorta';
 export const APP_ORIGIN = `${SCHEME}://app`;
@@ -101,7 +102,12 @@ async function fileResponse(
  * sorta://app/file/<itemId> serves a scanned file, addressed by ID only, so the
  * page can never ask for an arbitrary path. Everything else is the built UI.
  */
-export function handleProtocol(store: Store, rendererDir: string, devOrigin?: string): void {
+export function handleProtocol(
+  store: Store,
+  rendererDir: string,
+  toJpeg: (item: ItemRecord) => Promise<Buffer>,
+  devOrigin?: string,
+): void {
   protocol.handle(SCHEME, async (request) => {
     const url = new URL(request.url);
     if (url.host !== 'app') return notFound();
@@ -114,6 +120,12 @@ export function handleProtocol(store: Store, rendererDir: string, devOrigin?: st
           'content-security-policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'",
         };
         if (devOrigin) headers['access-control-allow-origin'] = devOrigin;
+        if (needsConversion(item.name)) {
+          const picture = await toJpeg(item);
+          headers['content-type'] = 'image/jpeg';
+          headers['content-length'] = String(picture.length);
+          return new Response(new Uint8Array(picture), { headers });
+        }
         return await fileResponse(item.path, range, headers);
       }
       const path = normalize(join(rendererDir, decodeURIComponent(url.pathname)));
