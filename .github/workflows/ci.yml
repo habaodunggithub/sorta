@@ -21,4 +21,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm --filter @sorta/core typecheck
+      - run: pnpm --filter @sorta/desktop exec tsc -p tsconfig.node.json
       - run: pnpm test
