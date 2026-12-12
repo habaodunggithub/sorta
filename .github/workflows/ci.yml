@@ -20,6 +20,26 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
-      - run: pnpm --filter @sorta/core typecheck
-      - run: pnpm --filter @sorta/desktop exec tsc -p tsconfig.node.json
+      - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm build
+      - name: Compare with the design prototype
+        run: pnpm test:visual
+      - name: End-to-end test
+        run: pnpm test:e2e
+      - name: Keep screenshots when a check fails
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: tests/visual/output
+          retention-days: 7
+      - name: Package for Linux
+        if: github.ref == 'refs/heads/main'
+        run: pnpm dist:linux
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Sorta-linux-x64
+          path: apps/desktop/release/*.AppImage
+          retention-days: 7
