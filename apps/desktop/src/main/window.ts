@@ -16,3 +16,11 @@ export function fitWindow(area: { width: number; height: number }) {
     zoom,
   };
 }
+
+/**
+ * Windows: no title bar, only the window's three buttons over the top right
+ * corner of the page, in the ink of the theme.
+ */
+export function titleBar(dark: boolean) {
+  return { color: '#00000000', symbolColor: dark ? '#eaf7ef' : '#142d29', height: 40 };
+}

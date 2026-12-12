@@ -25,7 +25,7 @@ import { Pictures } from './pictures';
 import { APP_ORIGIN, handleProtocol, registerScheme } from './protocol';
 import { preflight, reconcileOperations, removeToTrash } from './removal';
 import { plainTrash } from './trash';
-import { fitWindow } from './window';
+import { fitWindow, titleBar } from './window';
 import { closeHiddenLister } from './windows/hidden';
 import { applicationsFor as windowsApplicationsFor } from './windows/openWith';
 import { recycleBinRules } from './windows/recycleBin';
@@ -47,6 +47,7 @@ function createWindow(): void {
     title: 'Sorta',
     icon: join(import.meta.dirname, '../../build/icon.png'),
     show: false,
+    ...(windows && { titleBarStyle: 'hidden', titleBarOverlay: titleBar(false) }),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       contextIsolation: true,
@@ -146,9 +147,10 @@ function registerIpc(store: Store, library: Library): void {
       () => `${chosen.name} could not be started`,
     );
   });
-  // The window's own title bar follows the theme of the interface.
+  // The window's own buttons and dialogs follow the theme of the interface.
   handle('set-dark', (dark: boolean) => {
     nativeTheme.themeSource = dark ? 'dark' : 'light';
+    if (windows) window?.setTitleBarOverlay(titleBar(dark));
   });
   handle('inspect-item', async (id: string): Promise<Listing | null> => {
     const item = await locateItem(store, id);

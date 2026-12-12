@@ -19,6 +19,24 @@ body {
   min-height: 100vh;
 }
 
+/*
+ * Windows draws its buttons over the top right corner in place of a title bar:
+ * the header moves the window and keeps clear of them.
+ */
+.own-titlebar .apphead {
+  -webkit-app-region: drag;
+}
+
+.own-titlebar .apphead button,
+.own-titlebar .modal,
+.own-titlebar .popup {
+  -webkit-app-region: no-drag;
+}
+
+.own-titlebar .app.meadow .topright {
+  margin-right: calc(100vw - env(titlebar-area-width, 100vw));
+}
+
 /* Keep the scene and messages in the window while long lists scroll. */
 .app::before,
 .app::after,
