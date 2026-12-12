@@ -89,6 +89,7 @@ export function SwipeScreen(props: Props) {
       <SwipeCard
         key={current.id}
         item={current}
+        next={items.filter((item) => !decisions[item.id])[1]}
         source={props.sourceName(current)}
         onDecide={onDecide}
         onOpen={() => props.onOpen(current)}
