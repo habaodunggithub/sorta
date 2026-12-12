@@ -1,33 +1,66 @@
 import {
-  formatSize,
+  coveredIds,
+  currentGroup,
+  holdsKeptFile,
   itemsInScope,
-  KIND_FILTERS,
+  matchesKind,
   nextUndecided,
   sessionStats,
   type DataItem,
   type Decision,
   type KindFilter,
 } from '@sorta/core';
-import { useEffect, useMemo, useState } from 'react';
-import { AboutDialog, ConfirmDialog, PreviewDialog, SourceDialog } from './components/Dialogs';
-import { Empty } from './components/Empty';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Blocker, Listing, RemovalResult } from '../../shared/api';
 import { Icon } from './components/Icon';
+import { SessionSummary } from './components/SessionSummary';
+import { Sidebar, type Mode } from './components/Sidebar';
 import brandmark from './design/assets/brandmark.png';
-import type { IconName } from './design/icons';
+import { CompareDialog } from './dialogs/CompareDialog';
+import { FiltersDialog, NO_FILTERS, type Filters } from './dialogs/FiltersDialog';
+import { FolderFilterDialog } from './dialogs/FolderFilterDialog';
+import { GroupsDialog } from './dialogs/GroupsDialog';
+import { InspectorDialog } from './dialogs/InspectorDialog';
+import { PreviewDialog } from './dialogs/PreviewDialog';
+import {
+  CancelPlanDialog,
+  ConfirmDialog,
+  RemovingDialog,
+  ResultsDialog,
+} from './dialogs/RemovalDialogs';
+import { SettingsDialog } from './dialogs/SettingsDialog';
+import { SourcesDialog } from './dialogs/SourcesDialog';
+import { useFileDrop } from './hooks/useFileDrop';
+import { useFitMedia } from './hooks/useFitMedia';
 import { useLibrary } from './hooks/useLibrary';
 import { useSimilarGroups } from './hooks/useSimilarGroups';
+import { isContainer } from './lib/labels';
+import { JobScreen } from './screens/JobScreen';
 import { ReviewScreen } from './screens/ReviewScreen';
 import { SimilarScreen } from './screens/SimilarScreen';
 import { SwipeScreen } from './screens/SwipeScreen';
+import { WelcomeScreen } from './screens/WelcomeScreen';
 
-type Mode = 'swipe' | 'similar' | 'review';
-type Dialog = { type: 'source' | 'confirm' | 'about' } | { type: 'preview'; item: DataItem } | null;
+type Dialog =
+  | { type: 'sources' | 'settings' | 'filters' | 'compare' | 'groups' }
+  | { type: 'reviewFolders' | 'cancelPlan' | 'removing' | 'results' }
+  | { type: 'confirm'; blocked: Blocker[] }
+  | { type: 'preview'; item: DataItem }
+  | { type: 'inspect'; listing: Listing | null | undefined };
 
-const NAV: [Mode, IconName, string][] = [
-  ['swipe', 'swipe', 'Swipe'],
-  ['similar', 'similar', 'Similar'],
-  ['review', 'review', 'Review'],
-];
+const DARK_KEY = 'sorta.dark';
+const MB = 1024 * 1024;
+
+/**
+ * A mouse click must not leave focus on a button: Space would press that button
+ * again instead of skipping. Keyboard focus is unaffected.
+ */
+function ignoreMouseFocus(e: React.MouseEvent) {
+  if (!(e.target as Element).closest('button')) return;
+  e.preventDefault();
+  const focused = document.activeElement as HTMLElement | null;
+  if (focused?.tagName === 'BUTTON' && !focused.closest('.modal')) focused.blur();
+}
 
 const TOASTS: Record<Decision, string> = {
   keep: 'Kept',
@@ -37,62 +70,206 @@ const TOASTS: Record<Decision, string> = {
 
 export function App() {
   const library = useLibrary();
-  const { folders, items, session, loading, decide, undo, notify } = library;
+  const { folders, items, session, scanning, decide, undo, notify } = library;
   const [mode, setMode] = useState<Mode>('swipe');
   const [folderId, setFolderId] = useState<string | null>(null);
   const [kind, setKind] = useState<KindFilter>('All files');
-  const [dialog, setDialog] = useState<Dialog>(null);
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [dark, setDark] = useState(() => localStorage.getItem(DARK_KEY) === '1');
+  const [focusedGroup, setFocusedGroup] = useState<string>();
+  const [picked, setPicked] = useState<{ groupId: string; ids: ReadonlySet<string> }>();
+  const [reviewKind, setReviewKind] = useState<KindFilter>('All files');
+  const [reviewFolderId, setReviewFolderId] = useState<string | null>(null);
+  const [reviewPicks, setReviewPicks] = useState<ReadonlySet<string>>(new Set());
+  const [results, setResults] = useState<RemovalResult[]>([]);
   const [trashedCount, setTrashedCount] = useState(0);
-  const [removing, setRemoving] = useState(false);
+  const [removal, setRemoval] = useState({ done: 0, total: 0 });
+  const app = useRef<HTMLDivElement>(null);
+  const inspection = useRef(0);
 
-  // A folder removed by a reset is no longer a valid selection.
+  useFitMedia(app);
+  useEffect(() => window.sorta.onRemovalProgress((done, total) => setRemoval({ done, total })), []);
+
+  // A folder that was removed is no longer a valid selection.
   const folder = folders.find((f) => f.id === folderId);
   const scopeId = folder ? folder.id : null;
   const scoped = useMemo(
-    () => itemsInScope(items, { folderId: scopeId, kind }),
-    [items, scopeId, kind],
+    () =>
+      itemsInScope(items, {
+        folderId: scopeId,
+        kind,
+        sort: filters.sort,
+        minBytes: filters.minSize * MB,
+        // Local midnight, not UTC.
+        modifiedFromMs: filters.modifiedAfter
+          ? new Date(`${filters.modifiedAfter}T00:00`).getTime()
+          : undefined,
+        shallowFolderIds: new Set(folders.filter((f) => !f.subfolders).map((f) => f.id)),
+      }),
+    [items, folders, scopeId, kind, filters],
   );
-  const similar = useSimilarGroups(scoped, mode === 'similar' && !loading);
+  // Files inside a folder that is leaving need no decision of their own.
+  const covered = useMemo(() => coveredIds(items, session.decisions), [items, session.decisions]);
+  const visible = useMemo(() => scoped.filter((i) => !covered.has(i.id)), [scoped, covered]);
+  const comparable = useMemo(() => scoped.filter((i) => i.kind !== 'folder'), [scoped]);
+  const similar = useSimilarGroups(comparable, mode === 'similar' && !scanning);
+  const visibleIds = useMemo(() => new Set(visible.map((i) => i.id)), [visible]);
+  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const view = currentGroup(similar.groups, session, visibleIds, focusedGroup);
+  const members = view.memberIds.map((id) => byId.get(id)!);
+  const defaultSelection = () => {
+    const suggested = view.group?.suggestedKeepId;
+    if (suggested === undefined) return [];
+    return [view.memberIds.includes(suggested) ? suggested : view.memberIds[0]!];
+  };
+  const selection = new Set(
+    view.group && picked?.groupId === view.group.id
+      ? view.memberIds.filter((id) => picked.ids.has(id))
+      : defaultSelection(),
+  );
+
   const pending = useMemo(
     () => items.filter((item) => session.decisions[item.id] === 'remove'),
     [items, session.decisions],
   );
   const stats = useMemo(() => sessionStats(items, session.decisions), [items, session.decisions]);
-  const [amount, unit] = stats.removeBytes ? formatSize(stats.removeBytes).split(' ') : ['0', 'MB'];
+  const reviewFolder = folders.find((f) => f.id === reviewFolderId);
+  const shown = pending.filter(
+    (item) =>
+      matchesKind(item.kind, reviewKind) && (!reviewFolder || item.folderId === reviewFolder.id),
+  );
+  const reviewSelection = new Set(shown.filter((i) => reviewPicks.has(i.id)).map((i) => i.id));
 
   const names = useMemo(() => new Map(folders.map((f) => [f.id, f.name])), [folders]);
   const sourceName = (item: DataItem) => names.get(item.folderId) ?? '';
   const close = () => setDialog(null);
-  const open = (item: DataItem) => setDialog({ type: 'preview', item });
+
+  const inspect = (request: () => Promise<Listing | null>, keepOnCancel = false) => {
+    const turn = ++inspection.current;
+    if (!keepOnCancel) setDialog({ type: 'inspect', listing: undefined });
+    void request().then((listing) => {
+      // A newer request, or a closed dialog, wins.
+      if (turn !== inspection.current || (keepOnCancel && !listing)) return;
+      if (!listing) {
+        notify('This item is no longer there');
+        return close();
+      }
+      setDialog((current) =>
+        current?.type === 'inspect' ? { type: 'inspect', listing } : current,
+      );
+    });
+  };
+
+  const open = (item: DataItem) => {
+    if (isContainer(item)) inspect(() => window.sorta.inspectItem(item.id));
+    else setDialog({ type: 'preview', item });
+  };
 
   const decideCurrent = (decision: Decision) => {
-    const item = nextUndecided(scoped, session.decisions);
-    if (loading || !item) return;
+    const item = nextUndecided(visible, session.decisions);
+    if (scanning || !item) return;
     decide([[item.id, decision]]);
     notify(decision === 'keep' ? `${TOASTS.keep} ${item.name}` : TOASTS[decision]);
   };
 
-  const addFolder = async () => {
+  const addFolder = async (request = () => window.sorta.addFolder()) => {
     close();
-    const added = await library.addFolder(() => window.sorta.addFolder());
+    const added = await library.addFolder(request);
     if (added) setFolderId(added);
   };
 
-  const confirmRemoval = async () => {
+  const dragging = useFileDrop((files) => {
+    for (const file of files) void addFolder(() => window.sorta.addDroppedFolder(file));
+  });
+
+  const rescan = async (id?: string) => {
     close();
-    setRemoving(true);
-    const trashed = await library.confirmRemoval(pending.map((item) => item.id));
-    setTrashedCount((count) => count + trashed);
-    setRemoving(false);
+    await library.rescan(id);
+    similar.compareAgain();
+  };
+
+  const toggleSelection = (id: string) => {
+    if (!view.group) return;
+    const ids = new Set(selection);
+    if (!ids.delete(id)) ids.add(id);
+    setPicked({ groupId: view.group.id, ids });
+  };
+
+  const resolveGroup = (keepAll: boolean) => {
+    decide(members.map((m) => [m.id, keepAll || selection.has(m.id) ? 'keep' : 'remove'] as const));
+    notify('Group decisions saved');
+  };
+
+  const askConfirm = async () => {
+    const blocked = await window.sorta.preflight(pending.map((item) => item.id));
+    setDialog({ type: 'confirm', blocked });
+  };
+
+  const confirmRemoval = async () => {
+    setRemoval({ done: 0, total: pending.length });
+    setDialog({ type: 'removing' });
+    const outcome = await library.confirmRemoval(pending.map((item) => item.id));
+    if (!outcome) return close();
+    setResults(outcome);
+    setTrashedCount((count) => count + outcome.filter((r) => r.status === 'success').length);
+    setDialog({ type: 'results' });
+  };
+
+  const replaceResult = (next: RemovalResult) =>
+    setResults((all) => all.map((r) => (r.itemId === next.itemId ? next : r)));
+
+  const retry = async (result: RemovalResult) => {
+    if (result.status === 'changed') {
+      // Its decision was already dropped, so it is waiting to be reviewed again.
+      return replaceResult({
+        ...result,
+        message: 'Returned to review queue. Scan again before removing.',
+      });
+    }
+    const [next] = (await library.confirmRemoval([result.itemId])) ?? [];
+    if (!next) return;
+    if (next.status === 'success') setTrashedCount((count) => count + 1);
+    replaceResult(next);
+  };
+
+  const unmark = (targets: DataItem[], message: string) => {
+    if (!targets.length) return;
+    decide(targets.map((item) => [item.id, null] as const));
+    setReviewPicks(new Set());
+    notify(message);
   };
 
   const openTrash = async () => {
     if (!(await window.sorta.openTrash())) notify('Open your file manager to see the Trash');
   };
 
+  const resetSession = () => {
+    close();
+    setMode('swipe');
+    setKind('All files');
+    setFilters(NO_FILTERS);
+    setReviewKind('All files');
+    setReviewFolderId(null);
+    setReviewPicks(new Set());
+    setPicked(undefined);
+    setFocusedGroup(undefined);
+    setResults([]);
+    setTrashedCount(0);
+    void library.resetSession();
+  };
+
+  const clearCache = async () => {
+    await window.sorta.clearCache();
+    notify('Cache cleared');
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return close();
+      if (e.key === 'Escape') {
+        if (dialog?.type !== 'removing') close();
+        return;
+      }
       const tag = document.activeElement?.tagName ?? '';
       if (dialog || e.repeat || ['SELECT', 'INPUT', 'VIDEO', 'AUDIO'].includes(tag)) return;
       if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey)) {
@@ -102,7 +279,7 @@ export function App() {
       if (mode !== 'swipe' || e.ctrlKey || e.metaKey || e.altKey) return;
       // A focused button keeps its own Space and Enter.
       if ((e.code === 'Space' || e.key === 'Enter') && tag === 'BUTTON') return;
-      const item = nextUndecided(scoped, session.decisions);
+      const item = nextUndecided(visible, session.decisions);
       if (e.key === 'ArrowLeft') decideCurrent('remove');
       else if (e.key === 'ArrowRight') decideCurrent('keep');
       else if (e.code === 'Space') decideCurrent('skip');
@@ -114,85 +291,137 @@ export function App() {
     return () => document.removeEventListener('keydown', onKey);
   });
 
-  const drop = (e: React.DragEvent) => {
-    e.preventDefault();
-    for (const file of e.dataTransfer.files) {
-      void library
-        .addFolder(() => window.sorta.addDroppedFolder(file))
-        .then((added) => added && setFolderId(added));
-    }
-  };
-
   const main = () => {
-    if (loading && items.length === 0) {
-      const found = library.scanned ? `${library.scanned} files found.` : 'Looking for files.';
-      return <Empty icon="folder" title="Scanning…" text={found} />;
-    }
-    if (folders.length === 0) {
-      return (
-        <Empty
-          icon="folder"
-          title="Choose a folder."
-          text="Sorta only looks inside folders you add."
-        >
-          <button className="primary" onClick={addFolder}>
-            Add folder
-          </button>
-        </Empty>
-      );
+    if (mode !== 'review') {
+      if (scanning) {
+        return (
+          <JobScreen
+            type="scan"
+            done={library.scan.found}
+            total={library.scan.total}
+            onCancel={() => {
+              void window.sorta.cancelScan();
+              notify('Operation cancelled');
+            }}
+          />
+        );
+      }
+      if (folders.length === 0) return <WelcomeScreen onChooseFolder={() => void addFolder()} />;
     }
     if (mode === 'review') {
       return (
         <ReviewScreen
           pending={pending}
+          shown={shown}
+          bytes={stats.removeBytes}
+          selected={reviewSelection}
+          kind={reviewKind}
+          folderName={reviewFolder?.name ?? 'All folders'}
           trashedCount={trashedCount}
-          busy={removing}
+          hasResults={results.length > 0}
+          busy={dialog?.type === 'removing'}
           sourceName={sourceName}
-          onRestore={(item) => {
-            decide([[item.id, null]]);
-            notify('Returned to queue');
+          warning={(item) =>
+            item.kind === 'folder' && holdsKeptFile(item, items, session.decisions)
+              ? 'Contains kept files'
+              : null
+          }
+          onKind={(value) => {
+            setReviewKind(value);
+            setReviewPicks(new Set());
           }}
+          onFolders={() => setDialog({ type: 'reviewFolders' })}
+          onSelect={(id, on) => {
+            const next = new Set(reviewSelection);
+            if (on) next.add(id);
+            else next.delete(id);
+            setReviewPicks(next);
+          }}
+          onSelectAll={() =>
+            setReviewPicks(
+              new Set(reviewSelection.size === shown.length ? [] : shown.map((i) => i.id)),
+            )
+          }
+          onUnmarkSelected={() =>
+            unmark(
+              shown.filter((i) => reviewSelection.has(i.id)),
+              'Selected files returned to queue',
+            )
+          }
+          onUnmark={(item) => unmark([item], 'Returned to queue')}
+          onCancelPlan={() => setDialog({ type: 'cancelPlan' })}
+          onOpen={open}
           onBack={() => setMode('swipe')}
-          onConfirm={() => setDialog({ type: 'confirm' })}
-          onOpenTrash={openTrash}
+          onConfirm={() => void askConfirm()}
+          onOpenTrash={() => void openTrash()}
+          onResults={() => setDialog({ type: 'results' })}
         />
       );
     }
     if (mode === 'similar') {
+      if (similar.computing) {
+        return (
+          <JobScreen
+            type="compare"
+            done={similar.progress?.done ?? 0}
+            total={similar.progress?.total ?? 0}
+            onCancel={() => {
+              setMode('swipe');
+              notify('Operation cancelled');
+            }}
+          />
+        );
+      }
       return (
         <SimilarScreen
-          items={scoped}
-          session={session}
-          similar={similar}
-          onResolve={(updates) => {
-            decide(updates);
-            notify('Group decisions saved');
-          }}
-          onSkip={(id) => {
-            library.skipGroup(id);
+          view={view}
+          members={members}
+          selection={selection}
+          failed={similar.failed}
+          canUndo={session.history.length > 0}
+          onToggle={toggleSelection}
+          onKeepAll={() => resolveGroup(true)}
+          onKeepSelected={() => resolveGroup(false)}
+          onSkip={() => {
+            if (!view.group) return;
+            setFocusedGroup(undefined);
+            library.skipGroup(view.group.id);
             notify('Group skipped');
           }}
           onUndo={undo}
           onBack={() => setMode('swipe')}
+          onCompare={() => setDialog({ type: 'compare' })}
+          onGroups={() => setDialog({ type: 'groups' })}
+          onRescan={() => void rescan()}
         />
       );
     }
     return (
       <SwipeScreen
-        items={scoped}
+        items={visible}
         decisions={session.decisions}
+        stats={stats}
         canUndo={session.history.length > 0}
         sourceName={sourceName}
         onDecide={decideCurrent}
         onUndo={undo}
         onOpen={open}
         onReview={() => setMode('review')}
+        onRevisit={(skipped) => {
+          if (!skipped.length) return;
+          decide(skipped.map((item) => [item.id, null] as const));
+          notify('Skipped files returned to queue');
+        }}
       />
     );
   };
 
   return (
-    <div className="app meadow" onDragOver={(e) => e.preventDefault()} onDrop={drop}>
+    <div
+      ref={app}
+      className={dark ? 'app meadow dark' : 'app meadow'}
+      onMouseDown={ignoreMouseFocus}
+    >
       <header className="apphead">
         <div className="brand">
           <span className="brandmark">
@@ -204,138 +433,182 @@ export function App() {
           <span className="pill">
             <Icon name="shield" /> On device
           </span>
-          <button className="iconbtn" title="Settings" onClick={() => setDialog({ type: 'about' })}>
+          <button
+            className="iconbtn"
+            title="Settings"
+            aria-label="Settings"
+            onClick={() => setDialog({ type: 'settings' })}
+          >
             <Icon name="settings" />
           </button>
         </div>
       </header>
       <div className="shell">
-        <aside className="side">
-          <div className="eyebrow">Workspace</div>
-          <nav className="nav">
-            {NAV.map(([value, icon, label]) => (
-              <button
-                key={value}
-                className={mode === value ? 'on' : ''}
-                aria-current={mode === value ? 'page' : undefined}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => setMode(value)}
-              >
-                <Icon name={icon} />
-                {label}
-                {value === 'review' && pending.length > 0 && (
-                  <span className="count">{pending.length}</span>
-                )}
-              </button>
-            ))}
-          </nav>
-          <div className="eyebrow">Data source</div>
-          <div className="sourcebox">
-            <button className="sourcebtn" onClick={() => setDialog({ type: 'source' })}>
-              <Icon name="folder" />
-              <span>{folder?.name ?? 'All folders'}</span>
-              <Icon name="chev" />
-            </button>
-            <label className="filterlabel" htmlFor="kind">
-              File type
-            </label>
-            <select
-              id="kind"
-              className="filter"
-              value={kind}
-              onChange={(e) => {
-                setKind(e.target.value as KindFilter);
-                e.target.blur();
-              }}
-            >
-              {KIND_FILTERS.map((option) => (
-                <option key={option}>{option}</option>
-              ))}
-            </select>
-          </div>
-          <div className="sidefoot">
-            <b>Private by design.</b>
-            <br />
-            Your files stay yours.
-          </div>
-        </aside>
+        <Sidebar
+          mode={mode}
+          pendingCount={pending.length}
+          folderName={folder?.name ?? 'All folders'}
+          kind={kind}
+          onMode={setMode}
+          onSources={() => setDialog({ type: 'sources' })}
+          onKind={setKind}
+          onFilters={() => setDialog({ type: 'filters' })}
+        />
         <section className="main">{main()}</section>
-        <aside className="aside">
-          <div className="summary">
-            <h3>This session</h3>
-            <div className="bigstat">
-              {`${amount} `}
-              <small>{unit}</small>
-            </div>
-            <div className="statcaption">Potential space to free</div>
-            <div className="statrow">
-              <span>Kept</span>
-              <b>{stats.keep}</b>
-            </div>
-            <div className="statrow">
-              <span>To remove</span>
-              <b>{stats.remove}</b>
-            </div>
-            <div className="statrow">
-              <span>Skipped</span>
-              <b>{stats.skip}</b>
-            </div>
-            <button className="primary" onClick={() => setMode('review')}>
-              Review queue <Icon name="chev" />
-            </button>
-          </div>
-          <div className="safe">
-            <Icon name="shield" />
-            <span>
-              Decide now, delete later.
-              <br />
-              Every removal needs confirmation.
-            </span>
-          </div>
-        </aside>
+        <SessionSummary stats={stats} onReview={() => setMode('review')} />
       </div>
       <footer className="footer">
         <span>
           {`●\u00a0\u00a0 ${folder?.name ?? 'Local library'} \u00a0 / \u00a0 ${
-            loading ? `scanning… ${library.scanned}` : scoped.length
+            scanning ? `scanning… ${library.scan.found}` : scoped.length
           } files`}
         </span>
         <span>Less clutter. More clarity.</span>
       </footer>
 
-      {dialog?.type === 'source' && (
-        <SourceDialog
+      {dialog?.type === 'sources' && (
+        <SourcesDialog
           folders={folders}
+          items={items}
           folderId={scopeId}
           onSelect={(id) => {
             setFolderId(id);
             close();
           }}
-          onAdd={addFolder}
+          onSubfolders={library.setSubfolders}
+          onRescan={(id) => void rescan(id)}
+          onRemove={(id) => void library.removeFolder(id)}
+          onAdd={() => void addFolder()}
+          onInspect={() => setDialog({ type: 'inspect', listing: null })}
           onClose={close}
         />
       )}
       {dialog?.type === 'preview' && (
-        <PreviewDialog item={dialog.item} source={sourceName(dialog.item)} onClose={close} />
+        <PreviewDialog
+          item={dialog.item}
+          source={sourceName(dialog.item)}
+          onShowInFolder={() =>
+            void window.sorta
+              .showInFolder(dialog.item.id)
+              .then((shownIt) => !shownIt && notify('This file is no longer there'))
+          }
+          onOpenExternal={() =>
+            void window.sorta
+              .openExternal(dialog.item.id)
+              .then((problem) => problem && notify(problem))
+          }
+          onClose={close}
+        />
+      )}
+      {dialog?.type === 'inspect' && (
+        <InspectorDialog
+          key={dialog.listing?.name ?? ''}
+          listing={dialog.listing}
+          onPick={(type) => inspect(() => window.sorta.inspectPick(type), true)}
+          onClose={close}
+        />
+      )}
+      {dialog?.type === 'compare' && view.group && (
+        <CompareDialog
+          items={members.slice(0, 2)}
+          selection={selection}
+          onToggle={toggleSelection}
+          onClose={close}
+        />
+      )}
+      {dialog?.type === 'groups' && (
+        <GroupsDialog
+          groups={similar.groups
+            .map((group, index) => ({
+              group,
+              number: index + 1,
+              size: group.memberIds.filter((id) => visibleIds.has(id) && !session.decisions[id])
+                .length,
+            }))
+            .filter((entry) => entry.size >= 2)}
+          onJump={(groupId) => {
+            setFocusedGroup(groupId);
+            setPicked({ groupId, ids: new Set() });
+            close();
+          }}
+          onClose={close}
+        />
+      )}
+      {dialog?.type === 'reviewFolders' && (
+        <FolderFilterDialog
+          folders={folders}
+          onSelect={(id) => {
+            setReviewFolderId(id);
+            setReviewPicks(new Set());
+            close();
+          }}
+          onClose={close}
+        />
+      )}
+      {dialog?.type === 'filters' && (
+        <FiltersDialog
+          filters={filters}
+          onApply={(next) => {
+            setFilters(next);
+            close();
+          }}
+          onReset={() => {
+            setFilters(NO_FILTERS);
+            setKind('All files');
+            close();
+          }}
+          onClose={close}
+        />
       )}
       {dialog?.type === 'confirm' && (
         <ConfirmDialog
           count={pending.length}
+          folders={pending.filter((item) => item.kind === 'folder').length}
           bytes={stats.removeBytes}
-          onConfirm={confirmRemoval}
+          blocked={dialog.blocked}
+          onConfirm={() => void confirmRemoval()}
           onClose={close}
         />
       )}
-      {dialog?.type === 'about' && (
-        <AboutDialog
-          onReset={() => {
+      {dialog?.type === 'removing' && <RemovingDialog {...removal} />}
+      {dialog?.type === 'results' && (
+        <ResultsDialog
+          results={results}
+          onRetry={(result) => void retry(result)}
+          onOpenTrash={() => void openTrash()}
+          onClose={close}
+        />
+      )}
+      {dialog?.type === 'cancelPlan' && (
+        <CancelPlanDialog
+          count={pending.length}
+          onConfirm={() => {
             close();
-            setTrashedCount(0);
-            setMode('swipe');
-            void library.reset();
+            unmark(pending, 'Removal plan cancelled');
           }}
           onClose={close}
         />
+      )}
+      {dialog?.type === 'settings' && (
+        <SettingsDialog
+          dark={dark}
+          onDark={(value) => {
+            localStorage.setItem(DARK_KEY, value ? '1' : '0');
+            setDark(value);
+          }}
+          onManageSources={() => setDialog({ type: 'sources' })}
+          onResetSession={resetSession}
+          onClearCache={() => void clearCache()}
+          onClose={close}
+        />
+      )}
+      {dragging && (
+        <div className="drop-layer">
+          <div>
+            <h2>Drop to add a folder</h2>
+            <p>Sorta only looks inside folders you add.</p>
+          </div>
+        </div>
       )}
       {library.message && (
         <div className="toast" role="status">

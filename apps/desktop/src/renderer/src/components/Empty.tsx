@@ -6,13 +6,21 @@ interface Props {
   icon: IconName;
   title: string;
   text: string;
+  /** Draws the icon the way the welcome and end-of-session states do. */
+  emblem?: boolean;
   children?: ReactNode;
 }
 
-export function Empty({ icon, title, text, children }: Props) {
+export function Empty({ icon, title, text, emblem, children }: Props) {
   return (
     <div className="empty">
-      <Icon name={icon} />
+      {emblem ? (
+        <div className="brandmark">
+          <Icon name={icon} />
+        </div>
+      ) : (
+        <Icon name={icon} />
+      )}
       <h3>{title}</h3>
       <p>{text}</p>
       {children}

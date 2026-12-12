@@ -1,54 +1,117 @@
-import { formatSize, type DataItem } from '@sorta/core';
-import { useEffect, useRef, useState } from 'react';
+import type { DataItem } from '@sorta/core';
+import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
+import { isContainer, typeLabel } from '../lib/labels';
 import { openPdf, renderPage } from '../lib/pdf';
+import { ContainerPreview } from './ContainerPreview';
 import { Icon } from './Icon';
 
 /** Larger PDFs are not loaded into memory for a preview. */
 const PDF_LIMIT = 150 * 1024 * 1024;
-const PDF_DETAIL_PAGES = 20;
 
-interface Props {
+export interface PreviewProps {
   item: DataItem;
+  /** In a dialog: media can be played and pages turned. */
   detail?: boolean;
+  /** Opens the detail view; also browses a folder or ZIP. */
   onExpand?: () => void;
+  /** For zoom and pan in a dialog. */
+  frame?: HTMLAttributes<HTMLDivElement>;
+  page?: number;
+  onPages?: (pages: number) => void;
+  onResolution?: (resolution: string) => void;
 }
 
-export function Preview({ item, detail = false, onExpand }: Props) {
+export function Preview(props: PreviewProps) {
+  const { item, onExpand } = props;
+  const [broken, setBroken] = useState(false);
+  if (isContainer(item)) return <ContainerPreview item={item} onBrowse={() => onExpand?.()} />;
+
+  const tag = <span className="filetag">{typeLabel(item)}</span>;
+  const expand = onExpand && !props.detail && (
+    <button
+      className="iconbtn expand"
+      aria-label="Open preview"
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={onExpand}
+    >
+      <Icon name="expand" />
+    </button>
+  );
+
+  if (broken) {
+    return (
+      <div className="preview" {...props.frame}>
+        <div style={{ textAlign: 'center', padding: 35 }}>
+          <Icon name="file" />
+          <h3>Preview unavailable</h3>
+          <p>This format may require another application.</p>
+          {onExpand && !props.detail && (
+            <button
+              className="secondary"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={onExpand}
+            >
+              View details
+            </button>
+          )}
+        </div>
+        {tag}
+      </div>
+    );
+  }
+
   return (
-    <div className="preview">
-      <Content item={item} detail={detail} />
-      <span className="filetag">{item.ext.toUpperCase() || 'FILE'}</span>
-      {onExpand && (
-        <button
-          className="iconbtn expand"
-          aria-label="Open preview"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={onExpand}
-        >
-          <Icon name="expand" />
-        </button>
-      )}
+    <div className="preview" {...props.frame}>
+      <Content {...props} onError={() => setBroken(true)} />
+      {tag}
+      {expand}
     </div>
   );
 }
 
-function Content({ item, detail }: { item: DataItem; detail: boolean }) {
-  const [broken, setBroken] = useState(false);
-  const url = window.sorta.fileUrl(item.id);
-  if (broken) return <Placeholder item={item} title="No preview" />;
+function Block({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div style={{ textAlign: 'center', color: 'var(--muted)' }}>
+      <Icon name="folder" />
+      <h3>{title}</h3>
+      {children}
+    </div>
+  );
+}
 
+function Content({ item, detail, onError, ...rest }: PreviewProps & { onError: () => void }) {
+  const url = window.sorta.fileUrl(item.id);
   switch (item.kind) {
     case 'image':
-      return <img src={url} alt={item.name} draggable={false} onError={() => setBroken(true)} />;
+      return (
+        <img
+          src={url}
+          alt={item.name}
+          draggable={false}
+          onError={onError}
+          onLoad={(e) =>
+            rest.onResolution?.(
+              `${e.currentTarget.naturalWidth} × ${e.currentTarget.naturalHeight}`,
+            )
+          }
+        />
+      );
     case 'video':
-      return <Video url={url} detail={detail} onError={() => setBroken(true)} />;
+      return <Video url={url} detail={detail} onError={onError} onResolution={rest.onResolution} />;
     case 'audio':
-      return detail ? <audio src={url} controls /> : <Placeholder item={item} title="Audio" />;
+      return (
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ fontSize: 42 }}>♫</div>
+          <h3>{item.name}</h3>
+          <p>Audio preview</p>
+          {detail && <audio src={url} controls onError={onError} />}
+        </div>
+      );
     case 'pdf':
       return item.size > PDF_LIMIT ? (
         <DocumentPage item={item} />
       ) : (
-        <Pdf item={item} url={url} detail={detail} />
+        <Pdf item={item} url={url} page={rest.page ?? 1} onPages={rest.onPages} />
       );
     case 'text':
       return <Text item={item} />;
@@ -57,30 +120,38 @@ function Content({ item, detail }: { item: DataItem; detail: boolean }) {
     case 'presentation':
       return <DocumentPage item={item} />;
     case 'archive':
-      return <Placeholder item={item} title="Archive" />;
+      return (
+        <Block title="Archive">
+          <small>{typeLabel(item)} · contents cannot be listed</small>
+        </Block>
+      );
     default:
-      return <Placeholder item={item} title="File" />;
+      return (
+        <Block title="File">
+          <small>{typeLabel(item)}</small>
+        </Block>
+      );
   }
-}
-
-function Placeholder({ item, title }: { item: DataItem; title: string }) {
-  return (
-    <div style={{ textAlign: 'center', color: 'var(--muted)' }}>
-      <Icon name="folder" />
-      <h3>{title}</h3>
-      <small>
-        {item.ext.toUpperCase() || 'FILE'} · {formatSize(item.size)}
-      </small>
-    </div>
-  );
 }
 
 const clock = (seconds: number) =>
   `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
-function Video({ url, detail, onError }: { url: string; detail: boolean; onError: () => void }) {
+interface VideoProps {
+  url: string;
+  detail?: boolean;
+  onError: () => void;
+  onResolution?: (resolution: string) => void;
+}
+
+function Video({ url, detail, onError, onResolution }: VideoProps) {
   const [duration, setDuration] = useState<number>();
-  if (detail) return <video src={url} controls onError={onError} />;
+  const loaded = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    const video = e.currentTarget;
+    setDuration(video.duration);
+    onResolution?.(`${video.videoWidth} × ${video.videoHeight}`);
+  };
+  if (detail) return <video src={url} controls onError={onError} onLoadedMetadata={loaded} />;
   return (
     <>
       <video
@@ -88,7 +159,7 @@ function Video({ url, detail, onError }: { url: string; detail: boolean; onError
         preload="metadata"
         muted
         onError={onError}
-        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+        onLoadedMetadata={loaded}
       />
       <span className="play">▶</span>
       {duration !== undefined && Number.isFinite(duration) && (
@@ -119,7 +190,7 @@ function DocumentPage({ item }: { item: DataItem }) {
   const text = useText(item.id);
   return (
     <div className="docpreview">
-      <div className="doclogo">{item.ext.toUpperCase()} / DOCUMENT</div>
+      <div className="doclogo">{typeLabel(item)} / DOCUMENT</div>
       <h3>{item.name.replace(/\.[^.]+$/, '')}</h3>
       {text ? (
         <p style={{ whiteSpace: 'pre-line' }}>{text.slice(0, 600)}</p>
@@ -132,31 +203,54 @@ function DocumentPage({ item }: { item: DataItem }) {
   );
 }
 
-function Pdf({ item, url, detail }: { item: DataItem; url: string; detail: boolean }) {
+interface PdfProps {
+  item: DataItem;
+  url: string;
+  page: number;
+  onPages?: (pages: number) => void;
+}
+
+type PdfDocument = Awaited<ReturnType<typeof openPdf>>;
+
+function Pdf({ item, url, page, onPages }: PdfProps) {
   const host = useRef<HTMLDivElement>(null);
+  const [pdf, setPdf] = useState<PdfDocument>();
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const abort = new AbortController();
-    const target = host.current!;
-    let close: (() => void) | undefined;
-    void (async () => {
-      const pdf = await openPdf(url, abort.signal);
-      close = () => void pdf.loadingTask.destroy();
-      const pages = detail ? Math.min(pdf.numPages, PDF_DETAIL_PAGES) : 1;
-      for (let page = 1; page <= pages && !abort.signal.aborted; page++) {
-        const canvas = document.createElement('canvas');
-        await renderPage(pdf, page, canvas, target.clientWidth || 360);
-        if (!abort.signal.aborted) target.append(canvas);
-      }
-    })().catch(() => !abort.signal.aborted && setFailed(true));
+    let opened: PdfDocument | undefined;
+    openPdf(url, abort.signal).then(
+      (value) => {
+        opened = value;
+        if (abort.signal.aborted) void value.loadingTask.destroy();
+        else setPdf(value);
+      },
+      () => !abort.signal.aborted && setFailed(true),
+    );
     return () => {
       abort.abort();
-      target.replaceChildren();
-      close?.();
+      void opened?.loadingTask.destroy();
     };
-  }, [url, detail]);
+  }, [url]);
+
+  useEffect(() => {
+    if (!pdf) return;
+    onPages?.(pdf.numPages);
+    let live = true;
+    const target = host.current!;
+    const canvas = document.createElement('canvas');
+    renderPage(pdf, page, canvas, target.clientWidth || 360).then(
+      () => live && target.replaceChildren(canvas),
+      () => live && setFailed(true),
+    );
+    return () => {
+      live = false;
+    };
+    // `onPages` only reports the count.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pdf, page]);
 
   if (failed) return <DocumentPage item={item} />;
-  return <div ref={host} className={detail ? 'pdfpages' : 'docpreview pdfpage'} />;
+  return <div ref={host} className="docpreview pdfpage" />;
 }

@@ -8,7 +8,7 @@ import {
   type SessionState,
 } from '@sorta/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AddFolderResult, Snapshot } from '../../../shared/api';
+import type { AddFolderResult, RemovalResult, ScanProgress, Snapshot } from '../../../shared/api';
 
 const EMPTY: Snapshot = { folders: [], items: [], session: emptySession() };
 const TOAST_MS = 1800;
@@ -18,12 +18,14 @@ export type Updates = ReadonlyArray<readonly [string, Decision | null]>;
 /** Mirrors the library owned by the main process, applying the same reducer. */
 export function useLibrary() {
   const [snapshot, setSnapshot] = useState(EMPTY);
-  const [loading, setLoading] = useState(true);
-  const [scanned, setScanned] = useState(0);
+  const [scanning, setScanning] = useState(true);
+  const [scan, setScan] = useState<ScanProgress>({ found: 0, total: 0 });
   const [message, setMessage] = useState('');
   // Read by handlers so that fast key presses never act on a stale session.
   const session = useRef<SessionState>(EMPTY.session);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // A new scan supersedes a running one; the screen stays until the last one ends.
+  const running = useRef(0);
 
   const notify = useCallback((text: string) => {
     clearTimeout(timer.current);
@@ -36,21 +38,37 @@ export function useLibrary() {
     setSnapshot(next);
   }, []);
 
-  // Starts in the loading state; only promise callbacks update it.
+  const finished = useCallback(() => {
+    running.current -= 1;
+    if (running.current === 0) setScanning(false);
+  }, []);
+
+  // Starts in the scanning state; only promise callbacks update it.
   const reload = useCallback(
-    () =>
-      window.sorta
-        .load()
+    (folderId?: string) => {
+      running.current += 1;
+      return window.sorta
+        .load(folderId)
         .then(adopt, () => notify('Could not read your folders'))
-        .finally(() => setLoading(false)),
-    [adopt, notify],
+        .finally(finished);
+    },
+    [adopt, notify, finished],
   );
 
   useEffect(() => {
-    const stop = window.sorta.onScanProgress(setScanned);
+    const stop = window.sorta.onScanProgress(setScan);
     void reload();
     return stop;
   }, [reload]);
+
+  const rescan = useCallback(
+    (folderId?: string) => {
+      setScan({ found: 0, total: 0 });
+      setScanning(true);
+      return reload(folderId);
+    },
+    [reload],
+  );
 
   const setSession = useCallback((next: SessionState) => {
     session.current = next;
@@ -94,8 +112,9 @@ export function useLibrary() {
 
   const addFolder = useCallback(
     async (request: () => Promise<AddFolderResult>) => {
-      setLoading(true);
-      setScanned(0);
+      setScan({ found: 0, total: 0 });
+      setScanning(true);
+      running.current += 1;
       try {
         const result = await request();
         if (result.status === 'added') adopt(result.snapshot);
@@ -105,31 +124,40 @@ export function useLibrary() {
         notify('Could not add that folder');
         return null;
       } finally {
-        setLoading(false);
+        finished();
       }
     },
-    [adopt, notify],
+    [adopt, notify, finished],
   );
 
-  const reset = useCallback(async () => {
-    adopt(await window.sorta.reset());
+  const removeFolder = useCallback(
+    async (id: string) => adopt(await window.sorta.removeFolder(id)),
+    [adopt],
+  );
+
+  const setSubfolders = useCallback((id: string, on: boolean) => {
+    setSnapshot((current) => ({
+      ...current,
+      folders: current.folders.map((f) => (f.id === id ? { ...f, subfolders: on } : f)),
+    }));
+    void window.sorta.setSubfolders(id, on);
+  }, []);
+
+  const resetSession = useCallback(async () => {
+    adopt(await window.sorta.resetSession());
     notify('Session reset');
   }, [adopt, notify]);
 
   const confirmRemoval = useCallback(
-    async (ids: string[]) => {
+    async (ids: string[]): Promise<RemovalResult[] | null> => {
       try {
         const report = await window.sorta.confirmRemoval(ids);
         adopt(report.snapshot);
-        const parts = [`${report.trashed} moved to Trash`];
-        if (report.failed) parts.push(`${report.failed} failed`);
-        if (report.changed) parts.push(`${report.changed} changed, review again`);
-        notify(parts.join(' · '));
-        return report.trashed;
+        return report.results;
       } catch {
         notify('Could not move files to Trash');
         await reload();
-        return 0;
+        return null;
       }
     },
     [adopt, notify, reload],
@@ -137,17 +165,18 @@ export function useLibrary() {
 
   return {
     ...snapshot,
-    loading,
-    scanned,
+    scanning,
+    scan,
     message,
     notify,
     decide,
     skipGroup,
     undo,
     addFolder,
-    reset,
+    removeFolder,
+    setSubfolders,
+    rescan,
+    resetSession,
     confirmRemoval,
   };
 }
-
-export type LibraryState = ReturnType<typeof useLibrary>;

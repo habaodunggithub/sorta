@@ -63,9 +63,7 @@ export function SwipeCard({ item, source, onDecide, onOpen }: Props) {
         <div className="fileinfo">
           <div style={{ minWidth: 0 }}>
             <strong>{item.name}</strong>
-            <small>
-              {formatSize(item.size)} · {formatDate(item.modifiedMs)} · {source}
-            </small>
+            <small>{`${formatSize(item.size)} · ${formatDate(item.modifiedMs)} · ${source}`}</small>
           </div>
           <button
             className="iconbtn"
