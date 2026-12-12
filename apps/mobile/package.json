@@ -10,6 +10,7 @@
   "scripts": {
     "build": "vite build",
     "apk": "vite build && cd android && ./gradlew assembleDebug",
+    "apk:release": "vite build && cd android && ./gradlew assembleRelease",
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {

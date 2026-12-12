@@ -2,6 +2,14 @@ plugins {
     id("com.android.application")
 }
 
+// The version is set once, in apps/mobile/package.json. Minor and patch stay below 100.
+val appVersion = Regex(""""version":\s*"(\d+)\.(\d+)\.(\d+)"""")
+    .find(file("../../package.json").readText())!!
+    .destructured.toList().map(String::toInt)
+
+// Releases are signed by CI with the owner's key; without it the release APK is unsigned.
+val keystore = providers.environmentVariable("SORTA_KEYSTORE").orNull
+
 android {
     namespace = "app.sorta.mobile"
     compileSdk = 37
@@ -11,14 +19,27 @@ android {
         // The system Trash (MediaStore.createTrashRequest) starts with Android 11.
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersion[0] * 10000 + appVersion[1] * 100 + appVersion[2]
+        versionName = appVersion.joinToString(".")
+    }
+
+    signingConfigs {
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore)
+                storeType = "pkcs12"
+                storePassword = providers.environmentVariable("SORTA_KEYSTORE_PASSWORD").get()
+                keyAlias = "sorta"
+                keyPassword = storePassword
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (keystore != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 
