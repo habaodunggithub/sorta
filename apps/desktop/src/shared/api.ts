@@ -61,6 +61,13 @@ export interface Listing {
   note: string;
 }
 
+/** An installed application that can open a file. */
+export interface AppChoice {
+  id: string;
+  name: string;
+  isDefault: boolean;
+}
+
 export interface SortaApi {
   /** Scans one added folder again, or all of them. */
   load(folderId?: string): Promise<Snapshot>;
@@ -79,8 +86,10 @@ export interface SortaApi {
   confirmRemoval(itemIds: string[]): Promise<RemovalReport>;
   openTrash(): Promise<boolean>;
   showInFolder(itemId: string): Promise<boolean>;
+  /** Applications that can open this item, or why it may not be opened. */
+  openWithApps(itemId: string): Promise<{ apps: AppChoice[] } | { problem: string }>;
   /** Resolves to a message when the item was not opened. */
-  openExternal(itemId: string): Promise<string | null>;
+  openWith(itemId: string, appId: string): Promise<string | null>;
   readText(itemId: string): Promise<string>;
   exactDuplicates(itemIds: string[]): Promise<string[][]>;
   fingerprints(itemIds: string[]): Promise<Record<string, ImageFingerprint>>;

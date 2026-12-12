@@ -1,13 +1,16 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session, shell } from 'electron';
 import { extensionOf, type Batch, type ImageFingerprint } from '@sorta/core';
-import type { AddFolderResult, Listing, RemovalReport } from '../shared/api';
+import type { AddFolderResult, AppChoice, Listing, RemovalReport } from '../shared/api';
 import { exactDuplicates, readText } from './content';
 import { Store } from './db';
+import createHeicWorker from './heic.worker?nodeWorker';
 import { listFolder, listZip } from './inspect';
 import { Library } from './library';
 import { isRunnable, locateItem } from './open';
+import { applicationsFor, launchApplication } from './openWith';
+import { Pictures } from './pictures';
 import { APP_ORIGIN, handleProtocol, registerScheme } from './protocol';
 import { preflight, reconcileOperations, removeToTrash } from './removal';
 
@@ -95,13 +98,33 @@ function registerIpc(store: Store, library: Library): void {
     if (item) shell.showItemInFolder(item.path);
     return !!item;
   });
-  handle('open-external', async (id: string): Promise<string | null> => {
+  /** The file to hand to another program, or why it may not be. */
+  const openable = async (id: string): Promise<{ path: string } | { problem: string }> => {
     const item = await locateItem(store, id);
-    if (!item) return 'This file is no longer there';
+    if (!item) return { problem: 'This file is no longer there' };
     if (item.tree === null && (await isRunnable(item.path))) {
-      return 'Sorta does not run programs. Use Show in folder.';
+      return { problem: 'Sorta does not run programs. Use Show in folder.' };
     }
-    return (await shell.openPath(item.path)) ? 'No application could open this file' : null;
+    return { path: item.path };
+  };
+  handle('open-with-apps', async (id: string) => {
+    const target = await openable(id);
+    if ('problem' in target) return target;
+    const apps: AppChoice[] = (await applicationsFor(target.path)).map(
+      ({ id, name, isDefault }) => ({ id, name, isDefault }),
+    );
+    return { apps };
+  });
+  handle('open-with', async (id: string, appId: string): Promise<string | null> => {
+    const target = await openable(id);
+    if ('problem' in target) return target.problem;
+    // Only an application offered for this file, never a path from the page.
+    const chosen = (await applicationsFor(target.path)).find((app) => app.id === appId);
+    if (!chosen) return 'That application is not available';
+    return launchApplication(chosen.file, target.path).then(
+      () => null,
+      () => `${chosen.name} could not be started`,
+    );
   });
   handle('inspect-item', async (id: string): Promise<Listing | null> => {
     const item = await locateItem(store, id);
@@ -146,10 +169,23 @@ async function start(): Promise<void> {
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, allow) =>
     allow(false),
   );
-  handleProtocol(store, join(import.meta.dirname, '../renderer'), devUrl && new URL(devUrl).origin);
+  const pictures = new Pictures(
+    () => createHeicWorker({}),
+    ({ data, width, height }) =>
+      nativeImage.createFromBitmap(Buffer.from(data.buffer), { width, height }).toJPEG(92),
+  );
+  handleProtocol(
+    store,
+    join(import.meta.dirname, '../renderer'),
+    (item) => pictures.jpeg(item),
+    devUrl && new URL(devUrl).origin,
+  );
   registerIpc(store, library);
   createWindow();
-  app.on('will-quit', () => store.close());
+  app.on('will-quit', () => {
+    pictures.close();
+    store.close();
+  });
 }
 
 if (app.requestSingleInstanceLock()) {
