@@ -14,6 +14,7 @@ Các thay đổi này nằm trong `apps/desktop/src/renderer/src/styles/owner.cs
 - Dưới thẻ quẹt là hai gờ đều nhau, không còn lớp lộ xuyên qua kính.
 - Điều khiển video nằm dưới khung hình: phát/tạm dừng, lùi/tới 5 giây, thanh thời gian, tắt tiếng. Không còn nút ▶ đè trên video.
 - Nút thư mục và "Sort & filters" có thêm khoảng đệm, mũi tên canh phải; "Sort & filters" dùng icon thanh trượt.
+- Kéo thẻ: phía sau là file kế tiếp thật, thẻ vẫn trong suốt như lúc đứng yên, nghiêng tối đa 10°, không tràn ra ngoài cửa sổ.
 
 ## Chưa có design, app đang làm tạm
 
