@@ -14,4 +14,14 @@ linux:
   syncDesktopName: true
   icon: build/icon.png
   artifactName: Sorta-${version}-${arch}.${ext}
+win:
+  target: [nsis]
+  executableName: Sorta
+  icon: build/icon.png
+nsis:
+  # A wizard for this user only: no administrator rights needed.
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: Sorta-Setup-${version}-${arch}.${ext}
 publish: null
