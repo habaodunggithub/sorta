@@ -262,6 +262,54 @@ try {
   await pickType(page, 'All files');
   step('opened the detail view and zoomed');
 
+  // Dragging: the card leans, stays inside the window and uncovers the next file.
+  const first = await heading(page);
+  const card = await page.locator('.filecard').boundingBox();
+  const grab = { x: card.x + card.width / 2, y: card.y + card.height - 30 };
+  const holdAt = async (dx) => {
+    await page.mouse.move(grab.x, grab.y);
+    await page.mouse.down();
+    await page.mouse.move(grab.x + dx, grab.y, { steps: 8 });
+  };
+  const overflow = () =>
+    page.evaluate(() => {
+      const root = document.documentElement;
+      return [root.scrollWidth - innerWidth, root.scrollHeight - innerHeight];
+    });
+  const resting = await overflow();
+  assert.equal(await page.locator('.nextcard').isVisible(), false);
+  await holdAt(600);
+  await page.locator('.nextcard').waitFor();
+  const upcoming = await page.locator('.nextinfo strong').textContent();
+  assert.notEqual(upcoming, first);
+  assert.deepEqual(await overflow(), resting, 'no new scroll bars');
+  const lean = await page.locator('.filecard').evaluate((el) => {
+    const { a, b } = new DOMMatrix(getComputedStyle(el).transform);
+    return (Math.atan2(b, a) * 180) / Math.PI;
+  });
+  assert.ok(lean > 5 && lean <= 10.5, `the card leans ${lean} degrees`);
+  await page.screenshot({ path: join(output, 'e2e-dragging.png') });
+  await page.mouse.up();
+  await page.waitForTimeout(600);
+  assert.equal(await heading(page), upcoming, 'the file underneath is the one that follows');
+  assert.equal(await stat(page, 'Kept'), 1);
+  await page.keyboard.press('Control+z');
+  // A short drag goes back without deciding.
+  await holdAt(-40);
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  assert.equal(await heading(page), first);
+  assert.equal(await stat(page, 'To remove'), 0);
+  assert.equal(await page.locator('.nextcard').isVisible(), false);
+  // A key pressed while the card flies off must not decide the file after it too.
+  await holdAt(-600);
+  await page.mouse.up();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(600);
+  assert.equal(await page.locator('.progressnum').textContent(), `1 / ${total}`);
+  await page.keyboard.press('Control+z');
+  step('dragged the card: the next file waits underneath and only one decision is made');
+
   await pickType(page, 'Images');
   await skipTo(page, 'photo.heic', total);
   const picture = page.locator('.filecard img');
