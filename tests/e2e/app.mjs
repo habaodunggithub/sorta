@@ -327,6 +327,35 @@ try {
   await page.keyboard.press('Control+z');
   step('dragged the card: the next one grows into place and only one decision is made');
 
+  // The buttons do not move from one card to the next, and no card reaches them.
+  const places = new Set();
+  const visitAll = async () => {
+    const top = page.locator('.filecard:not(.under)');
+    for (let i = 0; i < total; i++) {
+      await page.waitForTimeout(450);
+      const buttons = await page.locator('.main > .actions').boundingBox();
+      places.add([buttons.x, buttons.y, buttons.width].map(Math.round).join(' '));
+      const name = await heading(page);
+      const card = await top.boundingBox();
+      assert.ok(card.y + card.height <= buttons.y, `${name} stays above the buttons`);
+      const under = page.locator('.filecard.under');
+      if (await under.count()) {
+        const [deckY, size] = await under.evaluate((c) => [
+          c.parentElement.getBoundingClientRect().top,
+          c.offsetHeight,
+        ]);
+        assert.ok(deckY + size <= buttons.y, `the card after ${name} will fit too`);
+      }
+      const view = await page.evaluate(() => innerHeight);
+      assert.ok(buttons.y + buttons.height <= view, 'the buttons are inside the window');
+      await page.keyboard.press('Space');
+    }
+  };
+  await visitAll();
+  assert.equal(places.size, 1, `the buttons moved: ${[...places].join(' | ')}`);
+  await undoSkips(page);
+  step('kept the buttons in one place under every card');
+
   await pickType(page, 'Images');
   await skipTo(page, 'photo.heic', total);
   const picture = page.locator('.filecard:not(.under) img');
