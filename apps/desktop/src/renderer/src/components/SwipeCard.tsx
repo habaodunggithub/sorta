@@ -17,8 +17,7 @@ export function SwipeCard({ item, source, onDecide, onOpen }: Props) {
   const drag = useRef({ active: false, start: 0, dx: 0 });
 
   const down = (e: React.PointerEvent) => {
-    // A playing video has its own controls; dragging on them must not decide anything.
-    if ((e.target as Element).closest('button, video[controls]') || e.button !== 0) return;
+    if ((e.target as Element).closest('button') || e.button !== 0) return;
     e.preventDefault();
     drag.current = { active: true, start: e.clientX, dx: 0 };
     card.current!.setPointerCapture(e.pointerId);

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/inter/wght.css';
 import './design/meadow.css';
 import './styles/app.css';
+import './styles/owner.css';
 import meadow from './design/assets/meadow-hd.webp';
 import { App } from './App';
 

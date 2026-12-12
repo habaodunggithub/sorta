@@ -52,7 +52,7 @@ export function Sidebar(props: Props) {
         <label className="filterlabel">File type</label>
         <TypePicker value={props.kind} onChange={props.onKind} />
         <button className="sourcebtn filtersbtn" onClick={props.onFilters}>
-          <Icon name="settings" /> Sort &amp; filters <Icon name="chev" />
+          <Icon name="sliders" /> Sort &amp; filters <Icon name="chev" />
         </button>
       </div>
       <div className="sidefoot">
