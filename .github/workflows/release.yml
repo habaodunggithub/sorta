@@ -119,7 +119,10 @@ jobs:
         shell: bash
         run: |
           out=apps/mobile/android/app/build/outputs/apk/release
-          apk=$(ls "$out"/app-release.apk "$out"/app-release-unsigned.apk 2>/dev/null | head -1)
+          # Signed when the key is there, unsigned otherwise.
+          for apk in "$out/app-release.apk" "$out/app-release-unsigned.apk"; do
+            [ -f "$apk" ] && break
+          done
           mv "$apk" "$out/Sorta-${{ needs.version.outputs.version }}-android.apk"
       - uses: actions/upload-artifact@v7
         with:
