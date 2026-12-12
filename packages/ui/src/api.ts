@@ -143,4 +143,6 @@ export interface SortaApi {
   fileUrl(itemId: string): string;
   onScanProgress(listener: (progress: ScanProgress) => void): () => void;
   onRemovalProgress(listener: (done: number, total: number) => void): () => void;
+  /** Lets a window's own title bar follow the theme. Phones use `device.setDark`. */
+  setDark?(dark: boolean): void;
 }

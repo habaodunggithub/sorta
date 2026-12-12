@@ -11,6 +11,7 @@
     "dev": "pnpm --filter @sorta/desktop dev",
     "build": "pnpm --filter @sorta/desktop build",
     "dist:linux": "pnpm --filter @sorta/desktop dist:linux",
+    "dist:win": "pnpm --filter @sorta/desktop dist:win",
     "build:android": "pnpm --filter @sorta/mobile apk",
     "test:android": "node tests/mobile/e2e.mjs",
     "test": "vitest run",

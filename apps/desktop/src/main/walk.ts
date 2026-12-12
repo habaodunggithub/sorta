@@ -4,6 +4,8 @@ import { lstat, opendir } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { isHidden, type FileIdentity } from '@sorta/core';
 import { identityOf } from './fs';
+import { hiddenNames } from './windows/hidden';
+import { MAX_PATH } from './windows/recycleBin';
 
 const PASSED_OVER = ['EACCES', 'EPERM', 'ENOENT'];
 
@@ -20,13 +22,15 @@ export async function walk(root: string, visitor: Visitor, signal?: AbortSignal)
   const pending = [root];
   for (let dir = pending.pop(); dir; dir = pending.pop()) {
     try {
+      const hidden = await hiddenNames(dir);
       for await (const entry of await opendir(dir)) {
         signal?.throwIfAborted();
         const path = join(dir, entry.name);
-        if (isHidden(entry.name) || !(entry.isFile() || entry.isDirectory())) {
+        if (isHidden(entry.name) || hidden.has(entry.name)) {
           visitor.skip?.(path);
           continue;
         }
+        // lstat, not the listing, says what this is: a cloud file lists as a link on Windows.
         const stats = await lstat(path, { bigint: true }).catch(() => null);
         if (!stats || stats.dev !== device || !(stats.isFile() || stats.isDirectory())) {
           visitor.skip?.(path);
@@ -65,6 +69,8 @@ export class TreeTally {
   }
 
   add(path: string, stats: BigIntStats): void {
+    // A folder is not moved whole when the Recycle Bin could not name all of it.
+    if (process.platform === 'win32' && path.length >= MAX_PATH) this.spoil();
     const directory = stats.isDirectory();
     const name = relative(this.root, path).split(sep).join('/');
     const size = directory ? 0n : stats.size;

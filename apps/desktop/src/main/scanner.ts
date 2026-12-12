@@ -1,4 +1,4 @@
-import { opendir } from 'node:fs/promises';
+import { lstat, opendir } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { isHidden } from '@sorta/core';
 import type { ScannedFile } from './db';
@@ -19,8 +19,11 @@ export async function countFiles(root: string, signal?: AbortSignal): Promise<nu
       for await (const entry of await opendir(dir)) {
         signal?.throwIfAborted();
         if (isHidden(entry.name)) continue;
-        if (entry.isDirectory()) pending.push(join(dir, entry.name));
-        else if (entry.isFile()) count += 1;
+        const path = join(dir, entry.name);
+        // A cloud file or folder lists as a link on Windows; lstat tells them apart.
+        const kind = entry.isSymbolicLink() ? await lstat(path).catch(() => null) : entry;
+        if (kind?.isDirectory()) pending.push(path);
+        else if (kind?.isFile()) count += 1;
       }
     } catch (error) {
       if (signal?.aborted) throw error;
@@ -38,6 +41,7 @@ export async function scanFolder(root: string, options: ScanOptions = {}): Promi
   const found: ScannedFile[] = [];
   const subfolders = new Map<string, TreeTally>();
   const topOf = (path: string) => join(root, relative(root, path).split(sep)[0]!);
+  const relativeTo = (path: string) => relative(root, path).split(sep).join('/');
 
   await walk(
     root,
@@ -53,7 +57,7 @@ export async function scanFolder(root: string, options: ScanOptions = {}): Promi
         found.push({
           ...identityOf(stats),
           path,
-          relativePath: relative(root, path),
+          relativePath: relativeTo(path),
           name,
           modifiedMs: Number(stats.mtimeMs),
           tree: null,
@@ -68,7 +72,7 @@ export async function scanFolder(root: string, options: ScanOptions = {}): Promi
   for (const [path, tally] of subfolders) {
     const summary = tally.summary();
     if (!summary) continue;
-    const name = relative(root, path);
+    const name = relativeTo(path);
     found.push({
       ...summary.identity,
       path,

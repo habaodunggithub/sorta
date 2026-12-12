@@ -1,6 +1,17 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeImage,
+  nativeTheme,
+  screen,
+  session,
+  shell,
+} from 'electron';
 import { extensionOf, type Batch, type ImageFingerprint } from '@sorta/core';
 import type { AddFolderResult, AppChoice, Listing, RemovalReport } from '@sorta/ui/api';
 import { exactDuplicates, readText } from './content';
@@ -9,31 +20,40 @@ import createHeicWorker from './heic.worker?nodeWorker';
 import { listFolder, listZip } from './inspect';
 import { Library } from './library';
 import { isRunnable, locateItem } from './open';
-import { applicationsFor, launchApplication } from './openWith';
+import { applicationsFor } from './openWith';
 import { Pictures } from './pictures';
 import { APP_ORIGIN, handleProtocol, registerScheme } from './protocol';
 import { preflight, reconcileOperations, removeToTrash } from './removal';
+import { plainTrash } from './trash';
+import { fitWindow, titleBar } from './window';
+import { closeHiddenLister } from './windows/hidden';
+import { applicationsFor as windowsApplicationsFor } from './windows/openWith';
+import { recycleBinRules } from './windows/recycleBin';
 
 const devUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'];
+const windows = process.platform === 'win32';
+const listApplications = windows ? windowsApplicationsFor : applicationsFor;
+const trashRules = windows ? recycleBinRules() : plainTrash;
+const trashAddress = windows ? 'shell:RecycleBinFolder' : 'trash:///';
 let window: BrowserWindow | null = null;
 
 registerScheme();
 
 function createWindow(): void {
+  const { zoom, ...size } = fitWindow(screen.getPrimaryDisplay().workAreaSize);
   window = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 960,
-    minHeight: 720,
+    ...size,
     backgroundColor: '#e6ebdf',
     title: 'Sorta',
     icon: join(import.meta.dirname, '../../build/icon.png'),
     show: false,
+    ...(windows && { titleBarStyle: 'hidden', titleBarOverlay: titleBar(false) }),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      zoomFactor: zoom,
     },
   });
   window.once('ready-to-show', () => window?.show());
@@ -77,18 +97,19 @@ function registerIpc(store: Store, library: Library): void {
     return library.snapshot();
   });
   handle('clear-cache', () => store.clearCache());
-  handle('preflight', (ids: string[]) => preflight(store, ids));
+  handle('preflight', (ids: string[]) => preflight(store, ids, trashRules));
   handle('confirm-removal', async (ids: string[]): Promise<RemovalReport> => {
     const results = await removeToTrash(
       store,
       ids,
       (path) => shell.trashItem(path),
       (done, total) => window?.webContents.send('sorta:removal-progress', done, total),
+      trashRules,
     );
     return { results, snapshot: library.snapshot() };
   });
   handle('open-trash', () =>
-    shell.openExternal('trash:///').then(
+    shell.openExternal(trashAddress).then(
       () => true,
       () => false,
     ),
@@ -110,7 +131,7 @@ function registerIpc(store: Store, library: Library): void {
   handle('open-with-apps', async (id: string) => {
     const target = await openable(id);
     if ('problem' in target) return target;
-    const apps: AppChoice[] = (await applicationsFor(target.path)).map(
+    const apps: AppChoice[] = (await listApplications(target.path)).map(
       ({ id, name, isDefault }) => ({ id, name, isDefault }),
     );
     return { apps };
@@ -119,12 +140,17 @@ function registerIpc(store: Store, library: Library): void {
     const target = await openable(id);
     if ('problem' in target) return target.problem;
     // Only an application offered for this file, never a path from the page.
-    const chosen = (await applicationsFor(target.path)).find((app) => app.id === appId);
+    const chosen = (await listApplications(target.path)).find((app) => app.id === appId);
     if (!chosen) return 'That application is not available';
-    return launchApplication(chosen.file, target.path).then(
+    return chosen.open().then(
       () => null,
       () => `${chosen.name} could not be started`,
     );
+  });
+  // The window's own buttons and dialogs follow the theme of the interface.
+  handle('set-dark', (dark: boolean) => {
+    nativeTheme.themeSource = dark ? 'dark' : 'light';
+    if (windows) window?.setTitleBarOverlay(titleBar(dark));
   });
   handle('inspect-item', async (id: string): Promise<Listing | null> => {
     const item = await locateItem(store, id);
@@ -184,9 +210,13 @@ async function start(): Promise<void> {
   createWindow();
   app.on('will-quit', () => {
     pictures.close();
+    closeHiddenLister();
     store.close();
   });
 }
+
+// Matches the installer's shortcuts, so the taskbar shows one Sorta.
+if (windows) app.setAppUserModelId('app.sorta.desktop');
 
 if (app.requestSingleInstanceLock()) {
   app.on('second-instance', () => {

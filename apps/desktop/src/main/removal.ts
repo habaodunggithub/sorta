@@ -5,6 +5,7 @@ import { checkIdentity } from '@sorta/core';
 import type { Blocker, RemovalResult } from '@sorta/ui/api';
 import type { ItemRecord, Store } from './db';
 import { identityOf, isContained, statIfPresent } from './fs';
+import { plainTrash, type TrashBatch, type TrashRules } from './trash';
 import { inspectTree } from './walk';
 
 export type Trash = (path: string) => Promise<void>;
@@ -16,8 +17,15 @@ const changed = (message: string): Outcome => ({ status: 'changed', message });
 
 const isWithin = (path: string, directory: string) => path.startsWith(directory + sep);
 
+/** Folders first: what is inside them leaves with them. */
+const foldersFirst = (items: ItemRecord[]) =>
+  items.sort((a, b) => Number(a.tree === null) - Number(b.tree === null));
+
+const found = (store: Store, ids: readonly string[]): ItemRecord[] =>
+  [...new Set(ids)].map((id) => store.item(id)).filter((item): item is ItemRecord => !!item);
+
 /** Why this item may not be moved, or null. Nothing is modified. */
-async function obstacle(store: Store, item: ItemRecord): Promise<string | null> {
+async function obstacle(store: Store, item: ItemRecord, bin: TrashBatch): Promise<string | null> {
   const folder = store.folders().find((f) => f.id === item.folderId);
   if (!folder || !(await isContained(folder.path, item.path))) {
     return 'No longer inside the folder you added. Not moved.';
@@ -34,17 +42,21 @@ async function obstacle(store: Store, item: ItemRecord): Promise<string | null> 
   } catch {
     return 'Read-only location or no permission. Not moved.';
   }
-  return null;
+  return bin.refusal(item);
 }
 
 /** Items the confirmation dialog should warn about. */
-export async function preflight(store: Store, itemIds: readonly string[]): Promise<Blocker[]> {
+export async function preflight(
+  store: Store,
+  itemIds: readonly string[],
+  rules: TrashRules = plainTrash,
+): Promise<Blocker[]> {
+  const bin = rules();
   const blockers: Blocker[] = [];
-  for (const itemId of itemIds) {
-    const item = store.item(itemId);
-    if (!item) continue;
-    const reason = await obstacle(store, item).catch(() => 'This item cannot be checked.');
-    if (reason) blockers.push({ itemId, reason });
+  // In the order they would be moved, which decides what still fits.
+  for (const item of foldersFirst(found(store, itemIds))) {
+    const reason = await obstacle(store, item, bin).catch(() => 'This item cannot be checked.');
+    if (reason) blockers.push({ itemId: item.id, reason });
   }
   return blockers;
 }
@@ -74,8 +86,13 @@ async function verify(store: Store, item: ItemRecord): Promise<Outcome | null> {
   return changed(again);
 }
 
-async function removeOne(store: Store, item: ItemRecord, trash: Trash): Promise<Outcome> {
-  const reason = await obstacle(store, item);
+async function removeOne(
+  store: Store,
+  item: ItemRecord,
+  trash: Trash,
+  bin: TrashBatch,
+): Promise<Outcome> {
+  const reason = await obstacle(store, item, bin);
   if (reason) return failed(reason);
   // Checked last, right before the move, to keep the race window small.
   const difference = await verify(store, item);
@@ -86,11 +103,15 @@ async function removeOne(store: Store, item: ItemRecord, trash: Trash): Promise<
     await trash(item.path);
   } catch (error) {
     store.finishOperation(operation, 'failed', String(error));
-    return failed('The system Trash is not available here. Not deleted.');
+    return failed(bin.unavailable);
   }
   if (await statIfPresent(item.path)) {
     store.finishOperation(operation, 'failed', 'File is still present');
     return failed('Still in place after the move. Not deleted.');
+  }
+  if (!(await bin.arrived(item.path).catch(() => false))) {
+    store.finishOperation(operation, 'unknown', 'Not found in the Trash');
+    return failed('It left the folder but was not found in the Trash. Check the Trash.');
   }
   store.finishOperation(operation, 'applied');
   return { status: 'success', message: 'Moved to Trash' };
@@ -102,13 +123,13 @@ export async function removeToTrash(
   itemIds: readonly string[],
   trash: Trash,
   onProgress: (done: number, total: number) => void = () => {},
+  rules: TrashRules = plainTrash,
 ): Promise<RemovalResult[]> {
   const { decisions } = store.session();
-  const items = [...new Set(itemIds)]
-    .map((id) => store.item(id))
-    .filter((item): item is ItemRecord => !!item && decisions[item.id] === 'remove')
-    // Folders first: what is inside them leaves with them.
-    .sort((a, b) => Number(a.tree === null) - Number(b.tree === null));
+  const items = foldersFirst(
+    found(store, itemIds).filter((item) => decisions[item.id] === 'remove'),
+  );
+  const bin = rules();
 
   const results: RemovalResult[] = [];
   const movedFolders: string[] = [];
@@ -119,7 +140,7 @@ export async function removeToTrash(
     if (movedFolders.some((folder) => isWithin(item.path, folder))) {
       outcome = { status: 'success', message: 'Moved to Trash with its folder' };
     } else {
-      outcome = await removeOne(store, item, trash).catch(() =>
+      outcome = await removeOne(store, item, trash, bin).catch(() =>
         failed('Could not be checked. Not moved.'),
       );
     }

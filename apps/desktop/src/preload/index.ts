@@ -42,6 +42,7 @@ const api: SortaApi = {
   fileUrl: (id) => `sorta://app/file/${encodeURIComponent(id)}`,
   onScanProgress: (listener) => subscribe('scan-progress', listener),
   onRemovalProgress: (listener) => subscribe('removal-progress', listener),
+  setDark: (dark) => void invoke('set-dark', dark),
 };
 
 contextBridge.exposeInMainWorld('sorta', api);

@@ -50,21 +50,69 @@ const SYSTEM_ROOTS = [
   '/var',
 ];
 
+/** `C:\…` or `\\server\share\…`. Anything else is read as a POSIX path. */
+const WINDOWS_PATH = /^(?:[a-z]:[\\/]|\\\\)/i;
+
+/** Folders at the top of a Windows drive that hold the system or installed programs. */
+const WINDOWS_ROOTS = new Set([
+  '$recycle.bin',
+  '$winreagent',
+  '$windows.~bt',
+  '$windows.~ws',
+  'boot',
+  'msocache',
+  'perflogs',
+  'program files',
+  'program files (x86)',
+  'programdata',
+  'recovery',
+  'system volume information',
+  'windows',
+  'windows.old',
+]);
+
+const TOO_BROAD = 'This folder is too broad. Choose a folder inside it.';
+const SYSTEM = 'System folders cannot be added.';
+const HIDDEN = 'Hidden folders cannot be added.';
+
+/** One spelling per folder: Windows ignores case and takes either separator. */
+const comparable = (path: string) =>
+  WINDOWS_PATH.test(path) ? path.replaceAll('\\', '/').toLowerCase().replace(/\/+$/, '') : path;
+
 const isInside = (path: string, parent: string) => path === parent || path.startsWith(`${parent}/`);
 
-/** Why a folder may not be added, or null if it may. Expects a resolved POSIX path. */
-export function folderRejection(path: string): string | null {
-  if (path === '/' || path === '/home' || path === '/run') {
-    return 'This folder is too broad. Choose a folder inside it.';
+function windowsRejection(path: string): string | null {
+  // Device paths reach around the ordinary names checked here.
+  if (/^\/\/[.?]\//.test(path)) return SYSTEM;
+  if (/^[a-z]:$/.test(path)) return TOO_BROAD;
+  const [drive, top = '', user = '', below] = path.split('/');
+  if (drive) {
+    if (WINDOWS_ROOTS.has(top)) return SYSTEM;
+    if (top === 'users') {
+      if (!user) return TOO_BROAD;
+      if (user === 'default' || user === 'all users') return SYSTEM;
+      // Where applications keep their data; Windows hides it.
+      if (below === 'appdata') return HIDDEN;
+    }
   }
+  return path.split('/').some(isHidden) ? HIDDEN : null;
+}
+
+/** Why a folder may not be added, or null if it may. Expects a resolved absolute path. */
+export function folderRejection(path: string): string | null {
+  if (WINDOWS_PATH.test(path)) return windowsRejection(comparable(path));
+  if (path === '/' || path === '/home' || path === '/run') return TOO_BROAD;
   const system =
     SYSTEM_ROOTS.some((root) => isInside(path, root)) ||
     // Removable drives are mounted under /run/media.
     (isInside(path, '/run') && !isInside(path, '/run/media'));
-  if (system) return 'System folders cannot be added.';
-  if (path.split('/').some(isHidden)) return 'Hidden folders cannot be added.';
+  if (system) return SYSTEM;
+  if (path.split('/').some(isHidden)) return HIDDEN;
   return null;
 }
 
 /** True when one folder is the other, or contains it. */
-export const foldersOverlap = (a: string, b: string): boolean => isInside(a, b) || isInside(b, a);
+export function foldersOverlap(a: string, b: string): boolean {
+  const [first, second] = [comparable(a), comparable(b)];
+  return isInside(first, second) || isInside(second, first);
+}

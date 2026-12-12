@@ -4,6 +4,12 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { AppChoice } from '@sorta/ui/api';
 
+/** An application offered for one file. */
+export interface Application extends AppChoice {
+  /** Rejects when it could not be started. */
+  open: () => Promise<void>;
+}
+
 /** Variables an AppImage points into itself; other programs must not inherit that. */
 const PATH_LISTS = ['PATH', 'XDG_DATA_DIRS', 'LD_LIBRARY_PATH', 'GSETTINGS_SCHEMA_DIR'];
 
@@ -62,14 +68,16 @@ async function desktopEntry(id: string): Promise<{ file: string; name: string } 
 }
 
 /** Installed applications registered for this file's type. */
-export async function applicationsFor(path: string): Promise<(AppChoice & { file: string })[]> {
+export async function applicationsFor(path: string): Promise<Application[]> {
   const info = await gio(['info', '-a', 'standard::content-type', path]);
   const type = info.match(/standard::content-type: (\S+)/)?.[1];
   if (!type) return [];
   const apps = await Promise.all(
     parseMimeApps(await gio(['mime', type])).map(async ({ id, isDefault }) => {
       const entry = await desktopEntry(id);
-      return entry && { id, isDefault, ...entry };
+      if (!entry) return null;
+      const open = () => launchApplication(entry.file, path);
+      return { id, isDefault, name: entry.name, open };
     }),
   );
   // Two desktop files can describe one application; the first is the preferred one.
