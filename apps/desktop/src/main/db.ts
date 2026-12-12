@@ -271,7 +271,8 @@ export class Store {
 
   reset(): void {
     this.db.exec(
-      'DELETE FROM folders; DELETE FROM decisions; DELETE FROM skipped_groups; DELETE FROM history;',
+      `DELETE FROM folders; DELETE FROM decisions; DELETE FROM skipped_groups;
+       DELETE FROM history; DELETE FROM operations;`,
     );
   }
 
