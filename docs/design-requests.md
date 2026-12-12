@@ -9,7 +9,11 @@ Design 4.4 đã bổ sung hầu hết các màn hình trong danh sách trước 
 
 ## Chỗ app đang khác design theo yêu cầu của bạn
 
-- Nút ▶ trên video nằm giữa khung, tam giác bằng kính. Prototype vẫn để nút ở mép trên; nên cập nhật file design cho khớp.
+Các thay đổi này nằm trong `apps/desktop/src/renderer/src/styles/owner.css`; nên cập nhật file design cho khớp.
+
+- Dưới thẻ quẹt là hai gờ đều nhau, không còn lớp lộ xuyên qua kính.
+- Điều khiển video nằm dưới khung hình: phát/tạm dừng, lùi/tới 5 giây, thanh thời gian, tắt tiếng. Không còn nút ▶ đè trên video.
+- Nút thư mục và "Sort & filters" có thêm khoảng đệm, mũi tên canh phải; "Sort & filters" dùng icon thanh trượt.
 
 ## Chưa có design, app đang làm tạm
 
