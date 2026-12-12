@@ -236,10 +236,6 @@
  * Sort & filters: glass menu, calendar and steppers instead of the system's own
  * controls, which cannot be styled.
  */
-.app.meadow .overlay .modal.filters-modal {
-  overflow: visible;
-}
-
 .field {
   position: relative;
   height: 40px;
@@ -260,15 +256,48 @@
   transform: none;
 }
 
-/* Menus that open over a dialog need to be solid enough to read. */
-.app.meadow .overlay .modal .filter-menu,
-.calendar {
-  background: linear-gradient(150deg, rgba(248, 255, 252, 0.97), rgba(221, 240, 231, 0.95));
+/*
+ * The menu and calendar are clear glass: little tint, bright edges, and a blur of
+ * what is behind them. They float outside the dialog, as a panel inside anything
+ * that blurs its backdrop cannot blur at all.
+ */
+.app.meadow > .popup {
+  z-index: 40;
+  background:
+    radial-gradient(ellipse at 14% 0%, rgba(255, 255, 255, 0.55), transparent 46%),
+    linear-gradient(
+      158deg,
+      rgba(255, 255, 255, 0.34),
+      rgba(232, 250, 242, 0.14) 45%,
+      rgba(184, 226, 207, 0.2) 72%,
+      rgba(255, 255, 255, 0.38)
+    );
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 3px 5px rgba(255, 255, 255, 0.95),
+    inset 3px 0 7px rgba(255, 255, 255, 0.55),
+    inset 0 -4px 6px rgba(255, 255, 255, 0.8),
+    inset -3px 0 6px rgba(58, 87, 59, 0.18),
+    0 22px 44px -14px rgba(20, 45, 35, 0.6),
+    0 3px 9px rgba(34, 67, 41, 0.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  backdrop-filter: blur(16px) saturate(1.6);
 }
 
-.app.meadow.dark .overlay .modal .filter-menu,
-.app.meadow.dark .calendar {
-  background: linear-gradient(150deg, rgba(46, 82, 86, 0.98), rgba(20, 46, 51, 0.97));
+.app.meadow.dark > .popup {
+  background:
+    radial-gradient(ellipse at 14% 0%, rgba(210, 255, 238, 0.28), transparent 46%),
+    linear-gradient(
+      158deg,
+      rgba(150, 205, 195, 0.3),
+      rgba(40, 84, 88, 0.36) 45%,
+      rgba(22, 56, 60, 0.42) 72%,
+      rgba(120, 180, 160, 0.3)
+    );
+  border-color: var(--glass-rim);
+  box-shadow:
+    var(--glass-edge),
+    0 22px 44px -14px rgba(3, 15, 18, 0.75);
 }
 
 .calendar {
@@ -283,8 +312,6 @@
     var(--glass-edge),
     0 16px 36px rgba(18, 53, 42, 0.32);
   color: var(--ink);
-  /* Frosted: whatever is behind stays a soft wash, never readable text. */
-  backdrop-filter: blur(28px) saturate(1.2);
 }
 
 .calendar[hidden] {
@@ -365,6 +392,11 @@
   display: flex;
   justify-content: space-between;
   margin-top: 8px;
+}
+
+.calendar-foot .linkbtn {
+  padding: 8px 10px;
+  font-size: 13px;
 }
 
 .app.meadow .overlay .modal .numberfield input {

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import type { IconName } from '../design/icons';
 import { usePopover } from '../hooks/usePopover';
 import { Icon } from './Icon';
@@ -14,11 +15,14 @@ interface Props<T extends string> {
   value: T;
   options: readonly Option<T>[];
   onChange: (value: T) => void;
+  /** Needed inside a dialog; see usePopover. */
+  floating?: boolean;
 }
 
 /** The design's glass menu, in place of a system dropdown. */
-export function GlassSelect<T extends string>({ label, value, options, onChange }: Props<T>) {
-  const { open, setOpen, root, button, panel, onKeyDown } = usePopover();
+export function GlassSelect<T extends string>(props: Props<T>) {
+  const { label, value, options, onChange, floating = false } = props;
+  const { open, setOpen, host, root, button, panel, onKeyDown } = usePopover({ floating });
   const current = options.find((option) => option.value === value);
 
   const arrows = (e: React.KeyboardEvent) => {
@@ -37,6 +41,33 @@ export function GlassSelect<T extends string>({ label, value, options, onChange 
     buttons[next]!.focus();
   };
 
+  const menu = (
+    <div
+      ref={panel}
+      className={floating ? 'filter-menu popup' : 'filter-menu'}
+      role="listbox"
+      aria-label={label}
+      hidden={!open}
+    >
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          role="option"
+          aria-selected={option.value === value}
+          onClick={() => {
+            setOpen(false);
+            onChange(option.value);
+          }}
+        >
+          {option.icon && <Icon name={option.icon} />}
+          <span className="type-label">{option.label}</span>
+          {option.value === value && <Icon name="check" />}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="filetype" ref={root} onKeyDown={arrows}>
       <button
@@ -50,24 +81,7 @@ export function GlassSelect<T extends string>({ label, value, options, onChange 
         <span>{current?.label}</span>
         <Icon name="chev" />
       </button>
-      <div ref={panel} className="filter-menu" role="listbox" aria-label={label} hidden={!open}>
-        {options.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            role="option"
-            aria-selected={option.value === value}
-            onClick={() => {
-              setOpen(false);
-              onChange(option.value);
-            }}
-          >
-            {option.icon && <Icon name={option.icon} />}
-            <span className="type-label">{option.label}</span>
-            {option.value === value && <Icon name="check" />}
-          </button>
-        ))}
-      </div>
+      {floating ? host && createPortal(menu, host) : menu}
     </div>
   );
 }
