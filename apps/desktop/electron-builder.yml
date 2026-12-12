@@ -1,0 +1,17 @@
+appId: app.sorta.desktop
+productName: Sorta
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - build/icon.png
+  - package.json
+linux:
+  target: [AppImage]
+  category: Utility
+  executableName: sorta
+  syncDesktopName: true
+  icon: build/icon.png
+  artifactName: Sorta-${version}-${arch}.${ext}
+publish: null
