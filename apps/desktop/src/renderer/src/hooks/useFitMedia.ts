@@ -28,8 +28,30 @@ function mark(element: HTMLElement, name: string): void {
   if (!element.classList.contains(name)) element.classList.add(name);
 }
 
+/** Height left for the deck between the progress bar and the buttons. */
+function deckSlot(deck: HTMLElement, main: HTMLElement): number {
+  const actions = deck.nextElementSibling as HTMLElement | null;
+  const hint = actions?.nextElementSibling as HTMLElement | null;
+  const style = getComputedStyle(deck);
+  const below = (actions?.offsetHeight ?? 0) + (hint?.offsetHeight ?? 0);
+  return (
+    main.getBoundingClientRect().bottom -
+    deck.getBoundingClientRect().top -
+    parseFloat(style.marginBottom) -
+    parseFloat(style.paddingBottom) -
+    below
+  );
+}
+
+interface Space {
+  top: number;
+  width: number;
+  /** Tallest a card may be. */
+  height: number;
+}
+
 /** Width the card needs for its picture or video, or null if it has neither. */
-function cardWidth(card: HTMLElement, deckTop: number, available: number): number | null {
+function cardWidth(card: HTMLElement, space: Space): number | null {
   const preview = card.querySelector<HTMLElement>(':scope > .preview');
   const media = preview?.querySelector('img, video');
   const ratio = media ? dimensions(media) : 0;
@@ -46,36 +68,52 @@ function cardWidth(card: HTMLElement, deckTop: number, available: number): numbe
   ].reduce((sum, value) => sum + parseFloat(value), 0);
   // The video controls take height that the picture must leave free.
   const bar = card.querySelector<HTMLElement>(':scope > .videobar');
-  const cap = Math.max(150, window.innerHeight - deckTop - 235 - (bar?.offsetHeight ?? 0));
+  // The prototype's limit, tightened when a long name or the controls need more room.
+  const cap = Math.max(
+    150,
+    Math.min(
+      window.innerHeight - space.top - 235 - (bar?.offsetHeight ?? 0),
+      space.height - (card.offsetHeight - preview.offsetHeight),
+    ),
+  );
   const mediaWidth = Math.floor(cap * ratio);
   // A tall video keeps its shape inside a card that is wider than the picture.
   if (bar) put(preview, '--fit-media', `${mediaWidth}px`);
   const narrowest = bar ? CONTROLS_WIDTH : 0;
-  return Math.min(available, Math.max(narrowest, Math.floor(cap * ratio + padding)));
+  return Math.min(space.width, Math.max(narrowest, Math.floor(cap * ratio + padding)));
 }
 
-/** Sizes the top card, and the one waiting under it, each to its own file. */
+/**
+ * Sizes the top card, and the one waiting under it, each to its own file. A card's
+ * text wraps by its width, so a second pass measures at the width just set.
+ */
 export function fitDeck(deck: HTMLElement): void {
+  sizeDeck(deck);
+  sizeDeck(deck);
+}
+
+function sizeDeck(deck: HTMLElement): void {
   const main = deck.closest<HTMLElement>('.main');
   if (!main) return;
   const top = deck.querySelector<HTMLElement>(':scope > .filecard:not(.under)');
   const under = deck.querySelector<HTMLElement>(':scope > .filecard.under');
-  const deckTop = deck.getBoundingClientRect().top;
-  const actions = deck.nextElementSibling as HTMLElement | null;
+  const space = {
+    top: deck.getBoundingClientRect().top,
+    width: main.clientWidth,
+    height: deckSlot(deck, main),
+  };
 
   if (top) {
-    const width = cardWidth(top, deckTop, main.clientWidth);
+    const width = cardWidth(top, space);
     if (width === null) {
       if (deck.classList.contains('media-deck')) deck.classList.remove('media-deck');
-      actions?.style.removeProperty('--fit-deck');
     } else {
       mark(deck, 'media-deck');
       put(deck, '--fit-deck', `${width}px`);
-      if (actions) put(actions, '--fit-deck', `${width}px`);
     }
   }
   if (!under) return;
-  put(under, '--own', `${cardWidth(under, deckTop, main.clientWidth) ?? main.clientWidth}px`);
+  put(under, '--own', `${cardWidth(under, space) ?? main.clientWidth}px`);
   if (!top) return;
   // Small enough to hide behind the top card, whatever its own shape.
   const scale =
