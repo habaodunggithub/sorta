@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/habaodunggithub/sorta/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/habaodunggithub/sorta?label=release&color=4f7a52"></a>
+  <a href="https://github.com/habaodunggithub/sorta/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/badge/download-latest%20release-4f7a52"></a>
   <img alt="Windows, Linux and Android" src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20Android-6c8f73">
   <a href="LICENSE"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-8a9a5b"></a>
   <img alt="Works offline" src="https://img.shields.io/badge/works-offline-3d6b5a">
