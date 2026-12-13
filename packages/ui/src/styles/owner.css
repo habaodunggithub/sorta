@@ -566,3 +566,57 @@
   border: 0;
   border-top: 1px solid var(--glass-rim);
 }
+
+/*
+ * Appearance is a switch that slides between Light and Dark, not a tick box
+ * (owner). Still a checkbox underneath.
+ */
+.app.meadow .modal .setting-row > label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.app.meadow .modal .setting-row > label::before {
+  content: 'Light';
+}
+
+.app.meadow .overlay .modal .setting-row input[type='checkbox'] {
+  display: block;
+  position: relative;
+  width: 50px;
+  height: 28px;
+  margin: 0;
+  border-radius: 100px;
+  transition: background 0.2s;
+}
+
+.app.meadow .overlay .modal .setting-row input[type='checkbox']::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #fff, #c9e6d6);
+  box-shadow: 0 2px 5px rgba(18, 53, 42, 0.45);
+  transition: transform 0.2s cubic-bezier(0.22, 0.9, 0.3, 1);
+}
+
+.app.meadow .overlay .modal .setting-row input[type='checkbox']:checked {
+  background: #3f8a68;
+}
+
+.app.meadow .overlay .modal .setting-row input[type='checkbox']:checked::after {
+  transform: translateX(22px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app.meadow .overlay .modal .setting-row input[type='checkbox'],
+  .app.meadow .overlay .modal .setting-row input[type='checkbox']::after {
+    transition: none;
+  }
+}

@@ -20,7 +20,14 @@ export function SettingsDialog({ dark, onDark, ...actions }: Props) {
           <small>Keep the Meadow landscape with darker glass surfaces.</small>
         </div>
         <label>
-          <input type="checkbox" checked={dark} onChange={(e) => onDark(e.target.checked)} /> Dark
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label="Dark mode"
+            checked={dark}
+            onChange={(e) => onDark(e.target.checked)}
+          />{' '}
+          Dark
         </label>
       </div>
       <div className="setting-row">
