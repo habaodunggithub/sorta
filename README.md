@@ -79,11 +79,12 @@
 
 Get the file for your device from the **[website](https://habaodunggithub.github.io/sorta/#download)**, or from the **[latest release](https://github.com/habaodunggithub/sorta/releases/latest)** under **Assets**.
 
-| Platform       | Requires                       | File                              |
-| -------------- | ------------------------------ | --------------------------------- |
-| 🪟 **Windows** | Windows 10 or 11, 64-bit       | `Sorta-Setup-<version>-x64.exe`   |
-| 🐧 **Linux**   | A 64-bit (x86_64) distribution | `Sorta-<version>-x86_64.AppImage` |
-| 🤖 **Android** | Android 11 or newer            | `Sorta-<version>-android.apk`     |
+| Platform       | Requires                                     | File                              |
+| -------------- | -------------------------------------------- | --------------------------------- |
+| 🪟 **Windows** | Windows 10 or 11, 64-bit                     | `Sorta-Setup-<version>-x64.exe`   |
+| 🐧 **Linux**   | Ubuntu, Debian or Linux Mint, 64-bit (amd64) | `Sorta-<version>-amd64.deb`       |
+| 🐧 **Linux**   | Any other 64-bit (x86_64) distribution       | `Sorta-<version>-x86_64.AppImage` |
+| 🤖 **Android** | Android 11 or newer                          | `Sorta-<version>-android.apk`     |
 
 macOS and iOS are not available yet.
 
@@ -101,16 +102,22 @@ To update, run the installer of the newer version. To uninstall, go to **Setting
 <details>
 <summary><b>Install on Linux</b></summary>
 
-An AppImage runs without being installed:
+On Ubuntu, Debian or Linux Mint, install the `.deb`:
+
+```sh
+sudo apt install ./Sorta-<version>-amd64.deb
+```
+
+Sorta then appears in your applications. To update, install the newer `.deb` the same way. To uninstall, run `sudo apt remove sorta`.
+
+On any other distribution, the AppImage runs without being installed:
 
 ```sh
 chmod +x Sorta-<version>-x86_64.AppImage
 ./Sorta-<version>-x86_64.AppImage
 ```
 
-If it does not start on Ubuntu 22.04 or newer, install FUSE 2 first (`sudo apt install libfuse2`, or `libfuse2t64` on Ubuntu 24.04).
-
-To update, download the new AppImage and delete the old one.
+If the AppImage does not start on Ubuntu 22.04 or newer, install FUSE 2 first (`sudo apt install libfuse2`, or `libfuse2t64` on Ubuntu 24.04). To update it, download the new AppImage and delete the old one.
 
 </details>
 
@@ -189,7 +196,7 @@ You need Node.js 22.13 or newer and pnpm 11.
 ```sh
 pnpm install
 pnpm dev          # start the desktop app with hot reload
-pnpm dist:linux   # apps/desktop/release/Sorta-<version>-x86_64.AppImage
+pnpm dist:linux   # apps/desktop/release/Sorta-<version>-x86_64.AppImage and -amd64.deb
 pnpm dist:win     # on Windows: apps/desktop/release/Sorta-Setup-<version>-x64.exe
 ```
 
@@ -202,7 +209,7 @@ adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 
 ### Make a release
 
-1. Set the same new version in `package.json`, `apps/desktop/package.json` and `apps/mobile/package.json`.
+1. Set the same new version in `package.json`, `apps/desktop/package.json`, `apps/mobile/package.json`, `packages/core/package.json` and `packages/ui/package.json`.
 2. Commit, then tag that commit on `main` and push the tag:
 
    ```sh
@@ -210,7 +217,7 @@ adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
    git push origin v0.2.0
    ```
 
-GitHub Actions then builds the three files and publishes them as a release. The Android app is signed with the key in the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` repository secrets; every update must use the same key.
+GitHub Actions then builds the four files (`.exe`, `.deb`, AppImage and APK) and publishes them as a release. The Android app is signed with the key in the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` repository secrets; every update must use the same key.
 
 </details>
 
