@@ -799,6 +799,8 @@ details[open] > summary::after {
 .downloads {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Opening one card's install steps must not stretch the others. */
+  align-items: start;
   gap: 16px;
 }
 
