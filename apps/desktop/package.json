@@ -6,6 +6,7 @@
   "private": true,
   "description": "Sorta — keep what matters.",
   "author": "Ha Van Thien Bao",
+  "homepage": "https://habaodunggithub.github.io/sorta/",
   "type": "module",
   "main": "./out/main/index.js",
   "desktopName": "sorta.desktop",

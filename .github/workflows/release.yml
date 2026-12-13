@@ -1,8 +1,9 @@
 name: Release
 
-# Pushing a tag such as v0.2.0 builds Sorta for Windows, Linux and Android and
-# publishes the three files as a GitHub release. A pull request that touches the
-# packaging builds the same files without publishing them.
+# Pushing a tag such as v0.2.0 builds Sorta for Windows, Linux (AppImage and
+# .deb) and Android and publishes the four files as a GitHub release. A pull
+# request that touches the packaging builds the same files without publishing
+# them.
 on:
   push:
     tags: ['v*']
@@ -57,10 +58,20 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm dist:linux
+      - name: Check that both Linux files were built
+        shell: bash
+        run: |
+          cd apps/desktop/release
+          ls -l "Sorta-$VERSION-x86_64.AppImage" "Sorta-$VERSION-amd64.deb"
+          dpkg-deb --info "Sorta-$VERSION-amd64.deb"
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
       - uses: actions/upload-artifact@v7
         with:
           name: linux
-          path: apps/desktop/release/Sorta-${{ needs.version.outputs.version }}-x86_64.AppImage
+          path: |
+            apps/desktop/release/Sorta-${{ needs.version.outputs.version }}-x86_64.AppImage
+            apps/desktop/release/Sorta-${{ needs.version.outputs.version }}-amd64.deb
           if-no-files-found: error
 
   windows:
@@ -150,7 +161,8 @@ jobs:
           Download the file for your device:
 
           - **Windows 10/11:** \`Sorta-Setup-$VERSION-x64.exe\`
-          - **Linux:** \`Sorta-$VERSION-x86_64.AppImage\`
+          - **Ubuntu, Debian and Linux Mint:** \`Sorta-$VERSION-amd64.deb\`
+          - **Other Linux:** \`Sorta-$VERSION-x86_64.AppImage\`
           - **Android 11 or newer:** \`Sorta-$VERSION-android.apk\`
 
           How to install each one: [website](https://habaodunggithub.github.io/sorta/#download).
