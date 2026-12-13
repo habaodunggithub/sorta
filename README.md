@@ -31,7 +31,7 @@ pnpm build:android   # apps/mobile/android/app/build/outputs/apk/debug/app-debug
 adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Swipe a card left to mark it Remove, right to Keep.
+Swipe a card left to mark it Remove, right to Keep. Undo is at the top right, next to the options button that holds the other screens, the source, filters and settings.
 
 Permissions, asked only when needed:
 
