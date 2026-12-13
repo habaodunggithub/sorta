@@ -540,6 +540,19 @@
   width: 13px;
 }
 
+/*
+ * Focus is a fill inside the item, not a ring (owner): a ring outside it lies
+ * over the items above and below.
+ */
+.app.meadow > .popup.appmenu button:focus-visible {
+  outline: 0;
+  background: rgba(70, 135, 105, 0.3);
+}
+
+.app.meadow.dark > .popup.appmenu button:focus-visible {
+  background: rgba(164, 219, 203, 0.26);
+}
+
 .app.meadow > .popup.appmenu button:is([aria-current='page'], [aria-checked='true']) {
   background: var(--glass-green);
   box-shadow: var(--glass-small-edge), var(--glass-small-shadow);
