@@ -22,9 +22,9 @@ themeButton.addEventListener('click', () => {
 showTheme();
 
 const platforms = {
-  windows: { name: 'Windows', suffix: '-x64.exe' },
-  linux: { name: 'Linux', suffix: '-x86_64.AppImage' },
-  android: { name: 'Android', suffix: '-android.apk' },
+  windows: { name: 'Windows' },
+  linux: { name: 'Linux' },
+  android: { name: 'Android' },
 };
 
 function detectPlatform() {
@@ -69,13 +69,24 @@ async function showLatestRelease() {
   if (!response.ok) return; // Keep the links to the latest release page.
   const release = await response.json();
 
+  // A card may offer more than one file (Linux: .deb and AppImage). Each button
+  // names the end of its file in data-asset; the line after it shows the file,
+  // under a label for whom it is meant when there are two. The main button at the top takes the first file, but
+  // on Linux the .deb only when the browser says Ubuntu, Debian or Mint (Firefox
+  // there does): the AppImage runs everywhere else.
+  const debian = /Ubuntu|Debian|Mint/i.test(navigator.userAgent);
   for (const card of document.querySelectorAll('.dl')) {
-    const { suffix } = platforms[card.dataset.platform];
-    const asset = (release.assets ?? []).find((a) => a.name.endsWith(suffix));
-    if (!asset) continue;
-    card.querySelector('.dl-btn').href = asset.url;
-    card.querySelector('[data-file]').textContent = `${asset.name} · ${formatSize(asset.size)}`;
-    if (card.dataset.platform === yours) heroLink.href = asset.url;
+    card.querySelectorAll('.dl-btn').forEach((button, index) => {
+      const asset = (release.assets ?? []).find((a) => a.name.endsWith(button.dataset.asset));
+      if (!asset) return;
+      button.href = asset.url;
+      const line = button.nextElementSibling;
+      const file = line.matches('[data-file]') ? line : line.querySelector('[data-file]');
+      file.textContent = `${asset.name} · ${formatSize(asset.size)}`;
+      const main =
+        card.dataset.platform === 'linux' ? asset.name.endsWith('.deb') === debian : index === 0;
+      if (main && card.dataset.platform === yours) heroLink.href = asset.url;
+    });
   }
 
   const version = String(release.tagName ?? '').replace(/^v/, '');

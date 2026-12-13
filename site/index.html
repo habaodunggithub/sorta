@@ -556,15 +556,35 @@
             <p class="req">A 64-bit (x86_64) distribution</p>
             <a
               class="btn btn-keep dl-btn"
+              data-asset="-amd64.deb"
+              href="https://github.com/habaodunggithub/sorta/releases/latest"
+            >
+              <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download .deb
+            </a>
+            <p class="file">
+              <span class="file-for">Ubuntu, Debian, Mint</span>
+              <span data-file>Sorta-&lt;version&gt;-amd64.deb</span>
+            </p>
+            <a
+              class="btn btn-glass dl-btn dl-btn-alt"
               data-asset="-x86_64.AppImage"
               href="https://github.com/habaodunggithub/sorta/releases/latest"
             >
               <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download AppImage
             </a>
-            <p class="file" data-file>Sorta-&lt;version&gt;-x86_64.AppImage</p>
+            <p class="file">
+              <span class="file-for">Other distributions</span>
+              <span data-file>Sorta-&lt;version&gt;-x86_64.AppImage</span>
+            </p>
             <details>
-              <summary>How to run</summary>
-              <p>An AppImage runs without being installed:</p>
+              <summary>How to install</summary>
+              <p>On Ubuntu, Debian or Linux Mint, install the .deb with:</p>
+              <pre><code>sudo apt install ./Sorta-*-amd64.deb</code></pre>
+              <p>
+                Sorta then appears in your applications. To update, install the newer .deb the same
+                way. To uninstall: <code>sudo apt remove sorta</code>.
+              </p>
+              <p>On other distributions, the AppImage runs without being installed:</p>
               <pre><code>chmod +x Sorta-*-x86_64.AppImage
 ./Sorta-*-x86_64.AppImage</code></pre>
               <p>
