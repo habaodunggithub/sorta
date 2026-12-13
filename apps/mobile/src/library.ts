@@ -57,6 +57,59 @@ function toDataItem(item: ItemRecord): DataItem {
   };
 }
 
+const FOLDER_PREFIX = 'folder:';
+const folderId = (sourceId: string, relativePath: string) =>
+  `${FOLDER_PREFIX}${sourceId}:${relativePath}`;
+
+/**
+ * The directories below each source, as items of their own, so that Swipe can
+ * go one level at a time. Android has no Trash for a directory: they can be
+ * unpacked, kept or skipped, never moved whole.
+ */
+export function folderItems(files: readonly DataItem[]): DataItem[] {
+  const folders = new Map<string, DataItem>();
+  for (const file of files) {
+    const parts = file.relativePath.split('/');
+    for (let depth = 1; depth < parts.length; depth += 1) {
+      const relativePath = parts.slice(0, depth).join('/');
+      const id = folderId(file.folderId, relativePath);
+      const folder = folders.get(id) ?? {
+        id,
+        folderId: file.folderId,
+        name: parts[depth - 1]!,
+        ext: '',
+        kind: 'folder' as const,
+        size: 0,
+        modifiedMs: 0,
+        relativePath,
+        partial: true,
+      };
+      folder.size += file.size;
+      folder.modifiedMs = Math.max(folder.modifiedMs, file.modifiedMs);
+      folders.set(id, folder);
+    }
+  }
+  return [...folders.values()];
+}
+
+/** What lies below a folder item, as the inspector lists a folder. */
+function folderListing(folder: DataItem, files: readonly DataItem[]): Listing {
+  const prefix = `${folder.relativePath}/`;
+  const entries: Listing['entries'] = [];
+  const directories = new Set<string>();
+  for (const file of files) {
+    if (file.folderId !== folder.folderId || !file.relativePath.startsWith(prefix)) continue;
+    const path = file.relativePath.slice(prefix.length);
+    entries.push({ path, size: file.size, directory: false });
+    const parts = path.split('/');
+    for (let depth = 1; depth < parts.length; depth += 1) {
+      directories.add(parts.slice(0, depth).join('/'));
+    }
+  }
+  for (const path of directories) entries.push({ path, size: 0, directory: true });
+  return { name: folder.name, type: 'folder', entries, note: '' };
+}
+
 export interface MobileOptions {
   device: Device;
   database: () => Promise<Database>;
@@ -149,7 +202,22 @@ export function createMobileApi(options: MobileOptions): SortaApi {
       subfolders: source.subfolders,
       fixedSubfolders: isLibrary(source),
     }));
-    return { folders, items: visibleItems(store).map(toDataItem), session: store.session() };
+    return { folders, items: await allItems(store), session: store.session() };
+  }
+
+  /**
+   * The files Swipe and the other screens see, and the folders they lie in. The
+   * whole photo library is not a folder: it stays one flat list.
+   */
+  async function allItems(store: Store): Promise<DataItem[]> {
+    const files = visibleItems(store).map(toDataItem);
+    const library = new Set(
+      store
+        .sources()
+        .filter(isLibrary)
+        .map((s) => s.id),
+    );
+    return [...files, ...folderItems(files.filter((file) => !library.has(file.folderId)))];
   }
 
   /** Stops looking at a source: its records, its grant and what native holds. */
@@ -401,6 +469,16 @@ export function createMobileApi(options: MobileOptions): SortaApi {
     },
 
     async inspectItem(itemId) {
+      if (itemId.startsWith(FOLDER_PREFIX)) {
+        const items = await allItems(await open());
+        const folder = items.find((item) => item.id === itemId);
+        return folder
+          ? folderListing(
+              folder,
+              items.filter((i) => i.kind !== 'folder'),
+            )
+          : null;
+      }
       const item = (await open()).item(itemId);
       if (!item || extensionOf(item.name) !== 'zip') return null;
       return zipListing(item.name, itemId);

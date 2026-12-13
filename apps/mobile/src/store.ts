@@ -53,15 +53,17 @@ export class Store {
   ) {}
 
   static async open(db: Database): Promise<Store> {
-    const [sources, items, decisions, skipped, history, operations, cache] = await Promise.all([
-      db.readAll<SourceRecord>('sources'),
-      db.readAll<ItemRecord>('items'),
-      db.readAll<Decision>('decisions'),
-      db.readAll<true>('skipped'),
-      db.readAll<Batch>('history'),
-      db.readAll<true>('operations'),
-      db.readAll<Cached>('cache'),
-    ]);
+    const [sources, items, decisions, skipped, unpacked, history, operations, cache] =
+      await Promise.all([
+        db.readAll<SourceRecord>('sources'),
+        db.readAll<ItemRecord>('items'),
+        db.readAll<Decision>('decisions'),
+        db.readAll<true>('skipped'),
+        db.readAll<number>('unpacked'),
+        db.readAll<Batch>('history'),
+        db.readAll<true>('operations'),
+        db.readAll<Cached>('cache'),
+      ]);
     return new Store(
       db,
       new Map(sources),
@@ -72,6 +74,8 @@ export class Store {
         ...emptySession(),
         decisions: Object.fromEntries(decisions),
         skippedGroupIds: skipped.map(([id]) => id),
+        // In the order they were unpacked.
+        unpackedIds: unpacked.sort(([, a], [, b]) => a - b).map(([id]) => id),
         history: history.map(([, batch]) => batch),
       },
       history.map(([key]) => key),
@@ -213,6 +217,9 @@ export class Store {
     if (batch.skippedGroupId) {
       writes.push({ table: 'skipped', key: batch.skippedGroupId, value: true });
     }
+    if (batch.unpackedId) {
+      writes.push({ table: 'unpacked', key: batch.unpackedId, value: Date.now() });
+    }
     writes.push({ table: 'history', key, value: batch });
     return this.save(writes);
   }
@@ -229,6 +236,7 @@ export class Store {
       value: change.previous ?? undefined,
     }));
     if (batch.skippedGroupId) writes.push({ table: 'skipped', key: batch.skippedGroupId });
+    if (batch.unpackedId) writes.push({ table: 'unpacked', key: batch.unpackedId });
     writes.push({ table: 'history', key });
     return this.save(writes);
   }
@@ -245,6 +253,7 @@ export class Store {
     const writes: Write[] = [
       ...Object.keys(this.state.decisions).map((key): Write => ({ table: 'decisions', key })),
       ...this.state.skippedGroupIds.map((key): Write => ({ table: 'skipped', key })),
+      ...this.state.unpackedIds.map((key): Write => ({ table: 'unpacked', key })),
       ...this.historyKeys.map((key): Write => ({ table: 'history', key })),
     ];
     this.state = emptySession();
