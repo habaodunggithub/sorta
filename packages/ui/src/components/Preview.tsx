@@ -15,6 +15,8 @@ export interface PreviewProps {
   detail?: boolean;
   /** Opens the detail view; also browses a folder or ZIP. */
   onExpand?: () => void;
+  /** On a folder's card: shows its contents in its place. */
+  onUnpack?: () => void;
   /** For zoom and pan in a dialog. */
   frame?: HTMLAttributes<HTMLDivElement>;
   page?: number;
@@ -27,7 +29,9 @@ export interface PreviewProps {
 export function Preview(props: PreviewProps) {
   const { item, onExpand } = props;
   const [broken, setBroken] = useState(false);
-  if (isContainer(item)) return <ContainerPreview item={item} onBrowse={() => onExpand?.()} />;
+  if (isContainer(item)) {
+    return <ContainerPreview item={item} onBrowse={() => onExpand?.()} onUnpack={props.onUnpack} />;
+  }
 
   const tag = <span className="filetag">{typeLabel(item)}</span>;
   const expand = onExpand && !props.detail && (

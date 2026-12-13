@@ -14,6 +14,8 @@ const REVEAL_OVER = 2.4;
 interface CardEvents {
   onDecide: (decision: Decision) => void;
   onOpen: (item: DataItem) => void;
+  /** How to unpack a folder that has something inside to show. */
+  unpacker?: (item: DataItem) => (() => void) | undefined;
 }
 
 interface DeckProps extends CardEvents {
@@ -71,7 +73,7 @@ interface CardProps extends CardEvents {
 const tilt = (dx: number) => Math.max(-MAX_TILT, Math.min(MAX_TILT, dx / 20));
 
 /** Drag thresholds are the prototype's. */
-function SwipeCard({ deck, item, under, source, onDecide, onOpen }: CardProps) {
+function SwipeCard({ deck, item, under, source, onDecide, onOpen, unpacker }: CardProps) {
   const card = useRef<HTMLDivElement>(null);
   const stamp = useRef<HTMLDivElement>(null);
   const drag = useRef({ active: false, start: 0, dx: 0, past: false });
@@ -124,13 +126,16 @@ function SwipeCard({ deck, item, under, source, onDecide, onOpen }: CardProps) {
     state.active = false;
     card.current!.classList.remove('dragging');
     deck.current!.classList.remove('tracking');
-    if (cancelled || Math.abs(state.dx) <= threshold()) {
+    const decision = state.dx < 0 ? 'remove' : 'keep';
+    // A folder that cannot be moved whole comes back, and the app says why.
+    const refused = decision === 'remove' && item.partial;
+    if (cancelled || Math.abs(state.dx) <= threshold() || refused) {
       card.current!.style.transform = '';
       stamp.current!.style.opacity = '0';
       reveal(deck.current!, 0);
+      if (refused && !cancelled) onDecide(decision);
       return;
     }
-    const decision = state.dx < 0 ? 'remove' : 'keep';
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return onDecide(decision);
     const away = Math.sign(state.dx) * window.innerWidth;
     card.current!.classList.add('leaving');
@@ -150,7 +155,7 @@ function SwipeCard({ deck, item, under, source, onDecide, onOpen }: CardProps) {
       onPointerUp={() => end(false)}
       onPointerCancel={() => end(true)}
     >
-      <Preview item={item} onExpand={() => onOpen(item)} />
+      <Preview item={item} onExpand={() => onOpen(item)} onUnpack={unpacker?.(item)} />
       <div ref={stamp} className="stamp" />
       <div className="fileinfo">
         <div style={{ minWidth: 0 }}>

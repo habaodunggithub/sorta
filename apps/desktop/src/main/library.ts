@@ -135,5 +135,6 @@ function toDataItem(record: ItemRecord): DataItem {
     size: record.size,
     modifiedMs: record.modifiedMs,
     relativePath: record.relativePath,
+    ...(record.partial && { partial: true }),
   };
 }

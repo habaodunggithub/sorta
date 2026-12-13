@@ -7,6 +7,8 @@ import { Icon } from './Icon';
 interface Props {
   item: DataItem;
   onBrowse: () => void;
+  /** Swipe can show the folder's contents in its place. */
+  onUnpack?: () => void;
 }
 
 function useListing(id: string) {
@@ -22,13 +24,24 @@ function useListing(id: string) {
 }
 
 /** What a folder or ZIP holds, in place of a preview. */
-export function ContainerPreview({ item, onBrowse }: Props) {
+export function ContainerPreview({ item, onBrowse, onUnpack }: Props) {
   const listing = useListing(item.id);
   const folder = item.kind === 'folder';
   const entries = listing?.entries ?? [];
   const files = entries.filter((entry) => !entry.directory).length;
   const names = [...new Set(entries.map((entry) => entry.path.split('/')[0]!))].slice(0, 3);
   const isFolder = (name: string) => entries.some((entry) => entry.path.startsWith(`${name}/`));
+
+  const browse = (
+    <button
+      type="button"
+      className="secondary"
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={onBrowse}
+    >
+      Browse contents <Icon name="chev" />
+    </button>
+  );
 
   return (
     <div className="preview container-preview">
@@ -49,14 +62,22 @@ export function ContainerPreview({ item, onBrowse }: Props) {
           ))}
         </div>
       ) : null}
-      <button
-        type="button"
-        className="secondary"
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={onBrowse}
-      >
-        Browse contents <Icon name="chev" />
-      </button>
+      {onUnpack ? (
+        <div className="container-actions">
+          <button
+            type="button"
+            className="secondary"
+            title="Show what is inside as cards of their own"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={onUnpack}
+          >
+            <Icon name="layers" /> Unpack
+          </button>
+          {browse}
+        </div>
+      ) : (
+        browse
+      )}
       <span className="filetag">{typeLabel(item)}</span>
     </div>
   );

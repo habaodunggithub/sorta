@@ -1,9 +1,10 @@
+import type { BigIntStats } from 'node:fs';
 import { lstat, opendir } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { isHidden } from '@sorta/core';
 import type { ScannedFile } from './db';
 import { identityOf } from './fs';
-import { TreeTally, walk } from './walk';
+import { tooLong, treeDigest, treeLine, walk } from './walk';
 
 export interface ScanOptions {
   signal?: AbortSignal;
@@ -33,53 +34,107 @@ export async function countFiles(root: string, signal?: AbortSignal): Promise<nu
   return count;
 }
 
+interface Entry {
+  /** "/" separated, below the root. */
+  path: string;
+  line: string;
+  bytes: number;
+  modifiedMs: number;
+}
+
+/** Index of the first entry whose path is not below `path`, sorted. */
+function firstAtOrAfter(entries: readonly Entry[], path: string): number {
+  let low = 0;
+  let high = entries.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (entries[middle]!.path < path) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
 /**
- * Lists every visible file in a folder, plus its direct subfolders as entries of
- * their own. A subfolder is only offered when all of it could be accounted for.
+ * Lists every visible file in a folder, plus each folder below it as an entry
+ * of its own. A folder of which something was left out is marked partial: it
+ * can be looked into, never moved whole.
  */
 export async function scanFolder(root: string, options: ScanOptions = {}): Promise<ScannedFile[]> {
   const found: ScannedFile[] = [];
-  const subfolders = new Map<string, TreeTally>();
-  const topOf = (path: string) => join(root, relative(root, path).split(sep)[0]!);
+  const entries: Entry[] = [];
+  const folders = new Map<string, { stats: BigIntStats; complete: boolean }>();
   const relativeTo = (path: string) => relative(root, path).split(sep).join('/');
+  /** Leaves out of the offer every folder above this path. */
+  const spoilAbove = (path: string) => {
+    const parts = path.split('/');
+    for (let depth = 1; depth < parts.length; depth += 1) {
+      const folder = folders.get(parts.slice(0, depth).join('/'));
+      if (folder) folder.complete = false;
+    }
+  };
 
   await walk(
     root,
     {
       visit: (path, name, stats) => {
-        const top = topOf(path);
-        if (stats.isDirectory()) {
-          if (path === top) subfolders.set(path, new TreeTally(path, stats));
-          else subfolders.get(top)?.add(path, stats);
+        const relativePath = relativeTo(path);
+        const directory = stats.isDirectory();
+        entries.push({
+          path: relativePath,
+          line: treeLine(stats),
+          bytes: directory ? 0 : Number(stats.size),
+          modifiedMs: Number(stats.mtimeMs),
+        });
+        if (tooLong(path)) spoilAbove(relativePath);
+        if (directory) {
+          folders.set(relativePath, { stats, complete: true });
           return;
         }
-        subfolders.get(top)?.add(path, stats);
         found.push({
           ...identityOf(stats),
           path,
-          relativePath: relativeTo(path),
+          relativePath,
           name,
           modifiedMs: Number(stats.mtimeMs),
           tree: null,
+          partial: false,
         });
         options.onFile?.();
       },
-      skip: (path) => subfolders.get(topOf(path))?.spoil(),
+      skip: (path) => {
+        const relativePath = relativeTo(path);
+        const folder = folders.get(relativePath);
+        if (folder) folder.complete = false;
+        spoilAbove(relativePath);
+      },
     },
     options.signal,
   );
 
-  for (const [path, tally] of subfolders) {
-    const summary = tally.summary();
-    if (!summary) continue;
-    const name = relativeTo(path);
+  // What lies below one folder is a contiguous run of paths once they are sorted.
+  entries.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  for (const [relativePath, folder] of folders) {
+    const prefix = `${relativePath}/`;
+    const lines: string[] = [];
+    let bytes = 0;
+    let modifiedMs = Number(folder.stats.mtimeMs);
+    for (let at = firstAtOrAfter(entries, prefix); at < entries.length; at += 1) {
+      const entry = entries[at]!;
+      if (!entry.path.startsWith(prefix)) break;
+      // The same lines `inspectTree` makes, so the folder can be checked again before it moves.
+      lines.push(`${entry.path.slice(prefix.length)}${entry.line}`);
+      bytes += entry.bytes;
+      modifiedMs = Math.max(modifiedMs, entry.modifiedMs);
+    }
     found.push({
-      ...summary.identity,
-      path,
-      relativePath: name,
-      name,
-      modifiedMs: summary.modifiedMs,
-      tree: summary.tree,
+      ...identityOf(folder.stats),
+      size: bytes,
+      path: join(root, ...relativePath.split('/')),
+      relativePath,
+      name: relativePath.split('/').at(-1)!,
+      modifiedMs,
+      tree: treeDigest(lines),
+      partial: !folder.complete,
     });
   }
   return found;

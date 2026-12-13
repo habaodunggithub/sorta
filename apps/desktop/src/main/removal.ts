@@ -17,9 +17,13 @@ const changed = (message: string): Outcome => ({ status: 'changed', message });
 
 const isWithin = (path: string, directory: string) => path.startsWith(directory + sep);
 
-/** Folders first: what is inside them leaves with them. */
+/** Folders first, outer before inner: what is inside them leaves with them. */
 const foldersFirst = (items: ItemRecord[]) =>
-  items.sort((a, b) => Number(a.tree === null) - Number(b.tree === null));
+  items.sort(
+    (a, b) =>
+      Number(a.tree === null) - Number(b.tree === null) ||
+      (a.tree === null ? 0 : a.path.length - b.path.length),
+  );
 
 const found = (store: Store, ids: readonly string[]): ItemRecord[] =>
   [...new Set(ids)].map((id) => store.item(id)).filter((item): item is ItemRecord => !!item);
@@ -30,6 +34,7 @@ async function obstacle(store: Store, item: ItemRecord, bin: TrashBatch): Promis
   if (!folder || !(await isContained(folder.path, item.path))) {
     return 'No longer inside the folder you added. Not moved.';
   }
+  if (item.partial) return 'Holds hidden files, links or unreadable parts. Not moved.';
   if (item.tree !== null) {
     const { decisions } = store.session();
     const kept = store

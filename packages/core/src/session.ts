@@ -11,17 +11,22 @@ export interface Change {
 export interface Batch {
   changes: Change[];
   skippedGroupId?: string;
+  /** A folder item that Swipe now shows as its contents. */
+  unpackedId?: string;
 }
 
 export interface SessionState {
   decisions: Record<string, Decision>;
   skippedGroupIds: string[];
+  /** Folder items unpacked in Swipe. */
+  unpackedIds: string[];
   history: Batch[];
 }
 
 export const emptySession = (): SessionState => ({
   decisions: {},
   skippedGroupIds: [],
+  unpackedIds: [],
   history: [],
 });
 
@@ -34,10 +39,13 @@ export function forgetItems(state: SessionState, ids: ReadonlySet<string>): Sess
   return {
     decisions: Object.fromEntries(Object.entries(state.decisions).filter(([id]) => !ids.has(id))),
     skippedGroupIds: state.skippedGroupIds,
+    unpackedIds: state.unpackedIds,
     history: state.history.flatMap((batch) => {
       const changes = batch.changes.filter((change) => !ids.has(change.itemId));
       if (changes.length === batch.changes.length) return [batch];
-      return changes.length || batch.skippedGroupId ? [{ ...batch, changes }] : [];
+      return changes.length || batch.skippedGroupId || batch.unpackedId
+        ? [{ ...batch, changes }]
+        : [];
     }),
   };
 }
@@ -76,6 +84,7 @@ export function applyBatch(state: SessionState, batch: Batch): SessionState {
     skippedGroupIds: batch.skippedGroupId
       ? [...state.skippedGroupIds, batch.skippedGroupId]
       : state.skippedGroupIds,
+    unpackedIds: batch.unpackedId ? [...state.unpackedIds, batch.unpackedId] : state.unpackedIds,
     history: [...state.history, batch],
   };
 }
@@ -89,6 +98,7 @@ export function undo(state: SessionState): SessionState {
       batch.changes.map((c) => [c.itemId, c.previous] as const),
     ),
     skippedGroupIds: state.skippedGroupIds.filter((id) => id !== batch.skippedGroupId),
+    unpackedIds: state.unpackedIds.filter((id) => id !== batch.unpackedId),
     history: state.history.slice(0, -1),
   };
 }
@@ -113,7 +123,7 @@ const COMPARE: Record<SortOrder, (a: DataItem, b: DataItem) => number> = {
   name: (a, b) => a.name.localeCompare(b.name),
 };
 
-/** A file below a subfolder. Subfolders themselves are direct entries, never nested. */
+/** Anything below a subfolder, including the folders further down. */
 export const isNested = (item: DataItem): boolean => item.relativePath.includes('/');
 
 export function itemsInScope(items: readonly DataItem[], scope: Scope): DataItem[] {
@@ -132,6 +142,72 @@ export function itemsInScope(items: readonly DataItem[], scope: Scope): DataItem
 
 const isWithin = (item: DataItem, folder: DataItem): boolean =>
   item.folderId === folder.folderId && item.relativePath.startsWith(`${folder.relativePath}/`);
+
+const folderKey = (folderId: string, relativePath: string) => `${folderId}\0${relativePath}`;
+
+/** Paths of the directories above an item, nearest first. */
+function parentsOf(item: DataItem): string[] {
+  const parts = item.relativePath.split('/');
+  return parts.slice(1).map((_, index) => parts.slice(0, parts.length - 1 - index).join('/'));
+}
+
+/**
+ * Swipe's queue, one level at a time: what lies in a folder that is an item of
+ * its own waits behind that folder until it is unpacked, and then takes its
+ * place, in the given order. Where directories are not items (a phone's
+ * sources), nothing is held back.
+ *
+ * `items` are in scope and sorted; `all` says which directories are items.
+ */
+export function unpackedQueue(
+  items: readonly DataItem[],
+  all: readonly DataItem[],
+  unpackedIds: ReadonlySet<string>,
+): DataItem[] {
+  const folders = new Map(
+    all.filter((i) => i.kind === 'folder').map((i) => [folderKey(i.folderId, i.relativePath), i]),
+  );
+  const present = new Set(items.map((i) => i.id));
+  const children = new Map<string | null, DataItem[]>();
+  for (const item of items) {
+    const above = parentsOf(item)
+      .map((path) => folders.get(folderKey(item.folderId, path)))
+      .filter((folder): folder is DataItem => !!folder);
+    // Hidden while any folder above it is still packed.
+    if (above.some((folder) => !unpackedIds.has(folder.id))) continue;
+    // Under the nearest folder that holds a place in the queue; filters may leave one out.
+    const parent = above.find((folder) => present.has(folder.id))?.id ?? null;
+    const siblings = children.get(parent) ?? [];
+    siblings.push(item);
+    children.set(parent, siblings);
+  }
+  const queue: DataItem[] = [];
+  const add = (parent: string | null) => {
+    for (const item of children.get(parent) ?? []) {
+      if (item.kind === 'folder' && unpackedIds.has(item.id)) add(item.id);
+      else queue.push(item);
+    }
+  };
+  add(null);
+  return queue;
+}
+
+/** What is directly inside a folder item, folders first, then by name. */
+export function folderContents(folder: DataItem, all: readonly DataItem[]): DataItem[] {
+  const prefix = `${folder.relativePath}/`;
+  return all
+    .filter(
+      (item) =>
+        item.folderId === folder.folderId &&
+        item.relativePath.startsWith(prefix) &&
+        !item.relativePath.slice(prefix.length).includes('/'),
+    )
+    .sort(
+      (a, b) =>
+        Number(b.kind === 'folder') - Number(a.kind === 'folder') ||
+        a.name.localeCompare(b.name, undefined, { numeric: true }),
+    );
+}
 
 /** Files that leave together with a folder marked Remove. */
 export function coveredIds(
