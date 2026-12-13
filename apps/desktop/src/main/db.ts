@@ -49,6 +49,7 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS items_folder ON items(folder_id);
   CREATE TABLE IF NOT EXISTS decisions (item_id TEXT PRIMARY KEY, decision TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS skipped_groups (id TEXT PRIMARY KEY);
+  CREATE TABLE IF NOT EXISTS unpacked_folders (id TEXT PRIMARY KEY);
   CREATE TABLE IF NOT EXISTS history (seq INTEGER PRIMARY KEY AUTOINCREMENT, batch TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS operations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -139,7 +140,9 @@ export class Store {
   /** Forgets a folder and every decision about its contents. Touches no file. */
   removeFolder(id: string): void {
     this.transaction(() => {
-      this.forget(this.items(id).map((item) => item.id));
+      const ids = this.items(id).map((item) => item.id);
+      this.forget(ids);
+      this.dropUnpacked(ids);
       this.db.prepare('DELETE FROM folders WHERE id = ?').run(id);
     });
   }
@@ -213,6 +216,7 @@ export class Store {
       this.forget([...invalid, ...gone]);
       const remove = this.db.prepare('DELETE FROM items WHERE id = ?');
       gone.forEach((id) => remove.run(id));
+      this.dropUnpacked(gone);
     });
   }
 
@@ -231,7 +235,8 @@ export class Store {
     }
     this.db.exec(
       `DELETE FROM history WHERE json_array_length(batch, '$.changes') = 0
-         AND json_extract(batch, '$.skippedGroupId') IS NULL`,
+         AND json_extract(batch, '$.skippedGroupId') IS NULL
+         AND json_extract(batch, '$.unpackedId') IS NULL`,
     );
   }
 
@@ -243,7 +248,21 @@ export class Store {
     this.transaction(() => {
       this.forget([id]);
       this.db.prepare('DELETE FROM items WHERE id = ?').run(id);
+      this.dropUnpacked([id]);
     });
+  }
+
+  /** A folder that is gone is not unpacked any more; its undo steps go too. */
+  private dropUnpacked(ids: readonly string[]): void {
+    const forget = this.db.prepare('DELETE FROM unpacked_folders WHERE id = ?');
+    const steps = this.db.prepare(
+      `DELETE FROM history WHERE json_extract(batch, '$.unpackedId') = ?
+         AND json_array_length(batch, '$.changes') = 0`,
+    );
+    for (const id of ids) {
+      forget.run(id);
+      steps.run(id);
+    }
   }
 
   updateIdentity(id: string, identity: FileIdentity, tree: string | null = null): void {
@@ -268,6 +287,9 @@ export class Store {
         ]),
       ),
       skippedGroupIds: this.all('SELECT id FROM skipped_groups').map((r) => r.id as string),
+      unpackedIds: this.all('SELECT id FROM unpacked_folders ORDER BY rowid').map(
+        (r) => r.id as string,
+      ),
       history: this.all('SELECT batch FROM history ORDER BY seq').map(
         (r) => JSON.parse(r.batch as string) as Batch,
       ),
@@ -292,6 +314,11 @@ export class Store {
           .prepare('INSERT OR IGNORE INTO skipped_groups (id) VALUES (?)')
           .run(batch.skippedGroupId);
       }
+      if (batch.unpackedId) {
+        this.db
+          .prepare('INSERT OR IGNORE INTO unpacked_folders (id) VALUES (?)')
+          .run(batch.unpackedId);
+      }
       this.db.prepare('INSERT INTO history (batch) VALUES (?)').run(JSON.stringify(batch));
     });
   }
@@ -307,6 +334,9 @@ export class Store {
       if (batch.skippedGroupId) {
         this.db.prepare('DELETE FROM skipped_groups WHERE id = ?').run(batch.skippedGroupId);
       }
+      if (batch.unpackedId) {
+        this.db.prepare('DELETE FROM unpacked_folders WHERE id = ?').run(batch.unpackedId);
+      }
       this.db.prepare('DELETE FROM history WHERE seq = ?').run(row.seq as number);
     });
   }
@@ -317,7 +347,10 @@ export class Store {
 
   /** Starts over on the same folders. */
   resetSession(): void {
-    this.db.exec(`DELETE FROM decisions; DELETE FROM skipped_groups; DELETE FROM history;`);
+    this.db.exec(
+      `DELETE FROM decisions; DELETE FROM skipped_groups; DELETE FROM unpacked_folders;
+       DELETE FROM history;`,
+    );
   }
 
   beginOperation(itemId: string, path: string): number {

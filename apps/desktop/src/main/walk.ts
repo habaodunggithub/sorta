@@ -54,6 +54,26 @@ export interface TreeSummary {
   modifiedMs: number;
 }
 
+/** A folder is not moved whole when the Recycle Bin could not name all of it. */
+export const tooLong = (path: string) => process.platform === 'win32' && path.length >= MAX_PATH;
+
+/**
+ * What a directory's digest records of one entry below it, after its "/" separated
+ * path from that directory. Sorting these lines sorts them by that path.
+ */
+export function treeLine(stats: BigIntStats): string {
+  const directory = stats.isDirectory();
+  const size = directory ? 0n : stats.size;
+  return `\0${directory ? 'd' : 'f'}\0${size}\0${stats.mtimeNs}\0${stats.ino}\n`;
+}
+
+/** The digest of a directory from its lines, which are sorted in place. */
+export function treeDigest(lines: string[]): string {
+  const hash = createHash('sha256');
+  for (const line of lines.sort()) hash.update(line);
+  return hash.digest('hex');
+}
+
 /** Collects what identifies a whole directory, from the same walk that lists it. */
 export class TreeTally {
   private readonly lines: string[] = [];
@@ -69,13 +89,10 @@ export class TreeTally {
   }
 
   add(path: string, stats: BigIntStats): void {
-    // A folder is not moved whole when the Recycle Bin could not name all of it.
-    if (process.platform === 'win32' && path.length >= MAX_PATH) this.spoil();
-    const directory = stats.isDirectory();
+    if (tooLong(path)) this.spoil();
     const name = relative(this.root, path).split(sep).join('/');
-    const size = directory ? 0n : stats.size;
-    this.lines.push(`${name}\0${directory ? 'd' : 'f'}\0${size}\0${stats.mtimeNs}\0${stats.ino}\n`);
-    this.bytes += Number(size);
+    this.lines.push(`${name}${treeLine(stats)}`);
+    this.bytes += stats.isDirectory() ? 0 : Number(stats.size);
     this.modifiedMs = Math.max(this.modifiedMs, Number(stats.mtimeMs));
   }
 
@@ -86,11 +103,9 @@ export class TreeTally {
   /** null when something inside could not be accounted for. */
   summary(): TreeSummary | null {
     if (!this.complete) return null;
-    const hash = createHash('sha256');
-    for (const line of this.lines.sort()) hash.update(line);
     return {
       identity: { ...identityOf(this.stats), size: this.bytes },
-      tree: hash.digest('hex'),
+      tree: treeDigest(this.lines),
       modifiedMs: this.modifiedMs,
     };
   }
