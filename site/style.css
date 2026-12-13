@@ -1036,6 +1036,133 @@ details[open] > summary::after {
   margin: 0 auto;
 }
 
+/* ---------- Support ---------- */
+
+.support {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.support-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 28px;
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
+
+.support-card h3 {
+  font-size: 1.35rem;
+  font-weight: 750;
+}
+
+.support-card > p {
+  color: var(--muted);
+}
+
+/* The star card is shorter than the QR one: its content sits in the middle. */
+.support-card:first-child {
+  justify-content: center;
+}
+
+.support-card .btn {
+  margin-top: 8px;
+}
+
+.support-icon {
+  width: 34px;
+  height: 34px;
+  color: var(--keep);
+}
+
+.stars {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.55);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme='dark'] .stars {
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.support-note {
+  font-size: 0.88rem;
+}
+
+/* A white tile in either theme: banking apps read dark modules on light. */
+.qr {
+  width: 220px;
+  height: 220px;
+  padding: 10px;
+  border-radius: var(--radius);
+  background: #fff;
+  box-shadow: var(--glass-shadow);
+}
+
+.bank {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  max-width: 300px;
+  margin: 6px 0 0;
+}
+
+.bank div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rim);
+}
+
+.bank dt {
+  color: var(--muted);
+}
+
+.bank dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 650;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+#account {
+  font-variant-numeric: tabular-nums;
+}
+
+.copy {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--rim);
+  border-radius: 999px;
+  background: var(--btn-glass);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.copy .i {
+  width: 16px;
+  height: 16px;
+}
+
+.copy.done {
+  color: var(--keep);
+}
+
 /* ---------- Final call ---------- */
 
 .final {
@@ -1135,8 +1262,13 @@ details[open] > summary::after {
     order: -1;
   }
 
-  .safety {
+  .safety,
+  .support {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .support {
+    max-width: 460px;
   }
 }
 

@@ -140,3 +140,34 @@ if (promo) {
       video.currentTime = ((event.clientX - box.left) / box.width) * video.duration;
   });
 }
+
+// Support: the number of stars, when GitHub answers, and a button that copies the
+// account number for the bank transfer.
+async function showStars() {
+  const response = await fetch('https://api.github.com/repos/habaodunggithub/sorta');
+  if (!response.ok) return;
+  const { stargazers_count: count } = await response.json();
+  if (typeof count !== 'number') return;
+  const stars = document.getElementById('stars');
+  stars.textContent = `★ ${count.toLocaleString('en')}`;
+  stars.hidden = false;
+}
+showStars().catch(() => {
+  // Offline or rate-limited: the button works without the number.
+});
+
+const copyButton = document.getElementById('copy-account');
+copyButton?.addEventListener('click', async () => {
+  const account = document.getElementById('account').textContent.trim();
+  try {
+    await navigator.clipboard.writeText(account);
+  } catch {
+    return; // No clipboard here: the number stays on screen to type.
+  }
+  copyButton.classList.add('done');
+  copyButton.setAttribute('aria-label', 'Account number copied');
+  setTimeout(() => {
+    copyButton.classList.remove('done');
+    copyButton.setAttribute('aria-label', 'Copy the account number');
+  }, 1800);
+});

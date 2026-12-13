@@ -16,6 +16,7 @@ for (const file of ['index.html', 'style.css', 'main.js', 'fonts']) {
   cpSync(join(site, file), join(dist, file), { recursive: true });
 }
 cpSync(join(repo, 'apps/desktop/build/icon.png'), join(dist, 'assets/icon.png'));
+cpSync(join(site, 'support-qr.svg'), join(dist, 'assets/support-qr.svg'));
 cpSync(
   join(repo, 'packages/ui/src/design/assets/meadow-hd.webp'),
   join(dist, 'assets/meadow-hd.webp'),
