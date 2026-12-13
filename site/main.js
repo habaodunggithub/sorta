@@ -5,14 +5,6 @@
 const root = document.documentElement;
 const themeButton = document.getElementById('theme');
 
-function savedTheme() {
-  try {
-    return localStorage.getItem('sorta-theme');
-  } catch {
-    return null; // Storage can be blocked; the system theme then applies.
-  }
-}
-
 function showTheme() {
   const dark = root.dataset.theme === 'dark';
   themeButton.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
@@ -28,14 +20,6 @@ themeButton.addEventListener('click', () => {
   showTheme();
 });
 showTheme();
-
-// Follow the system theme while the visitor has not picked one.
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (event) => {
-  if (!savedTheme()) {
-    root.dataset.theme = event.matches ? 'dark' : 'light';
-    showTheme();
-  }
-});
 
 const platforms = {
   windows: { name: 'Windows', suffix: '-x64.exe' },

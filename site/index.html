@@ -8,9 +8,7 @@
       name="description"
       content="Sorta clears out photos, videos and files one card at a time. Swipe to keep or remove, find similar photos, and confirm before anything moves to the Trash. Free for personal use on Windows, Linux and Android."
     />
-    <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#dce9de" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#14302f" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#dce9de" />
     <link rel="canonical" href="https://habaodunggithub.github.io/sorta/" />
     <link rel="icon" type="image/png" href="assets/icon.png" />
     <link rel="apple-touch-icon" href="assets/icon.png" />
@@ -29,15 +27,13 @@
     <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="style.css" />
     <script>
-      // Before the first paint, so a dark-mode visitor never sees a light flash.
-      (function () {
-        var saved = null;
-        try {
-          saved = localStorage.getItem('sorta-theme');
-        } catch (e) {}
-        var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-      })();
+      // Light unless the visitor switched to dark before, like the app.
+      // Set before the first paint, so a returning dark visitor sees no flash.
+      try {
+        if (localStorage.getItem('sorta-theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      } catch (e) {}
     </script>
     <script type="module" src="main.js"></script>
   </head>
