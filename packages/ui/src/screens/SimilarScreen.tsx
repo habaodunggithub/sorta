@@ -91,7 +91,8 @@ export function SimilarScreen({ view, members, selection, ...props }: Props) {
         <button className="act remove" onClick={props.onKeepAll}>
           Keep all
         </button>
-        <button className="act keep" onClick={props.onKeepSelected} disabled={!selection.size}>
+        {/* With nothing selected the whole group is marked for removal (owner). */}
+        <button className="act keep" onClick={props.onKeepSelected}>
           <Icon name="check" /> Keep selected ({selection.size})
         </button>
       </div>

@@ -232,7 +232,12 @@ export function App() {
 
   const resolveGroup = (keepAll: boolean) => {
     decide(members.map((m) => [m.id, keepAll || selection.has(m.id) ? 'keep' : 'remove'] as const));
-    notify('Group decisions saved');
+    // Keeping none is allowed, so say what it did; Review still has to confirm.
+    notify(
+      keepAll || selection.size
+        ? 'Group decisions saved'
+        : `${members.length} files marked for removal`,
+    );
   };
 
   const askConfirm = async () => {
