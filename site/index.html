@@ -567,7 +567,7 @@
           <article class="dl glass" data-platform="linux">
             <svg class="i dl-logo" aria-hidden="true"><use href="#i-linux" /></svg>
             <h3>Linux</h3>
-            <p class="req">A 64-bit (x86_64) distribution</p>
+            <p class="req">Any 64-bit (x86_64) distribution</p>
             <a
               class="btn btn-keep dl-btn"
               data-asset="-amd64.deb"
@@ -598,12 +598,13 @@
                 Sorta then appears in your applications. To update, install the newer .deb the same
                 way. To uninstall: <code>sudo apt remove sorta</code>.
               </p>
-              <p>On other distributions, the AppImage runs without being installed:</p>
+              <p>On any other distribution, the AppImage runs without being installed:</p>
               <pre><code>chmod +x Sorta-*-x86_64.AppImage
 ./Sorta-*-x86_64.AppImage</code></pre>
               <p>
-                If it does not start on Ubuntu 22.04 or newer, install FUSE 2 first:
+                If the AppImage does not start on Ubuntu 22.04 or newer, install FUSE 2 first:
                 <code>sudo apt install libfuse2</code> (<code>libfuse2t64</code> on Ubuntu 24.04).
+                To update it, download the new AppImage and delete the old one.
               </p>
             </details>
           </article>

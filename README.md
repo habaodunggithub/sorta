@@ -105,7 +105,7 @@ To update, run the installer of the newer version. To uninstall, go to **Setting
 On Ubuntu, Debian or Linux Mint, install the `.deb`:
 
 ```sh
-sudo apt install ./Sorta-<version>-amd64.deb
+sudo apt install ./Sorta-*-amd64.deb
 ```
 
 Sorta then appears in your applications. To update, install the newer `.deb` the same way. To uninstall, run `sudo apt remove sorta`.
@@ -113,8 +113,8 @@ Sorta then appears in your applications. To update, install the newer `.deb` the
 On any other distribution, the AppImage runs without being installed:
 
 ```sh
-chmod +x Sorta-<version>-x86_64.AppImage
-./Sorta-<version>-x86_64.AppImage
+chmod +x Sorta-*-x86_64.AppImage
+./Sorta-*-x86_64.AppImage
 ```
 
 If the AppImage does not start on Ubuntu 22.04 or newer, install FUSE 2 first (`sudo apt install libfuse2`, or `libfuse2t64` on Ubuntu 24.04). To update it, download the new AppImage and delete the old one.
