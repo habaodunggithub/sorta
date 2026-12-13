@@ -20,7 +20,7 @@
         android:theme="@style/Theme.Sorta">
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|locale|layoutDirection"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="portrait"
