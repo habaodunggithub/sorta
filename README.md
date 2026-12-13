@@ -19,6 +19,7 @@
 <p align="center">
   <a href="https://habaodunggithub.github.io/sorta/"><b>Website</b></a> ·
   <a href="#download"><b>Download</b></a> ·
+  <a href="https://habaodunggithub.github.io/sorta/#video">Video</a> ·
   <a href="#features">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#how-it-works">How it works</a> ·
@@ -27,8 +28,9 @@
 </p>
 
 <p align="center">
-  <img src=".github/readme/desktop-swipe.webp" alt="Sorta on the desktop: one photo on a glass card, with Remove, Undo and Keep below it" width="900">
+  <a href="https://habaodunggithub.github.io/sorta/#video"><img src=".github/readme/sorta-promo-play.webp" alt="Watch the one-minute video: Sorta on the desktop, deciding one file at a time" width="900"></a>
 </p>
+<p align="center"><b><a href="https://habaodunggithub.github.io/sorta/#video">▶ Watch Sorta in one minute</a></b> · <a href=".github/readme/sorta-promo.mp4">download the video (MP4)</a></p>
 
 ## Features
 

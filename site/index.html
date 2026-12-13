@@ -137,6 +137,7 @@
           <span>Sorta</span>
         </a>
         <nav class="nav" aria-label="Sections">
+          <a href="#video">Video</a>
           <a href="#features">Features</a>
           <a href="#how">How it works</a>
           <a href="#safety">Safety</a>
@@ -218,6 +219,36 @@
             />
           </figure>
         </div>
+      </section>
+
+      <section class="section" id="video" aria-labelledby="video-title">
+        <header class="section-head">
+          <p class="eyebrow">In one minute</p>
+          <h2 id="video-title">See Sorta in action.</h2>
+          <p>Add a folder, swipe through your files, then confirm. Nothing is deleted for good.</p>
+        </header>
+        <figure class="frame frame-video">
+          <video
+            controls
+            playsinline
+            preload="none"
+            width="1920"
+            height="1080"
+            poster="assets/shots/sorta-promo-poster.webp"
+            aria-label="One-minute video: how Sorta works, with spoken narration and captions"
+          >
+            <source src="assets/shots/sorta-promo.mp4" type="video/mp4" />
+          </video>
+          <button class="video-play" type="button" aria-label="Play the video" hidden>
+            <svg class="i play" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 5.5v13l10.5-6.5z" />
+            </svg>
+            <svg class="i pause" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />
+            </svg>
+          </button>
+          <div class="video-progress" aria-hidden="true" hidden><span></span></div>
+        </figure>
       </section>
 
       <section class="section" id="features" aria-labelledby="features-title">
