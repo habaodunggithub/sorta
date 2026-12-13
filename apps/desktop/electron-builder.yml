@@ -24,4 +24,8 @@ nsis:
   perMachine: false
   allowToChangeInstallationDirectory: true
   artifactName: Sorta-Setup-${version}-${arch}.${ext}
+# Sorta's license and those of the libraries it bundles, beside the app.
+extraResources:
+  - from: out/renderer/licenses
+    to: licenses
 publish: null
