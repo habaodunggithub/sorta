@@ -620,3 +620,15 @@
     transition: none;
   }
 }
+
+/* End of a session: the two buttons stand apart, each at its own width. */
+.empty .modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+.empty .modal-actions > * {
+  flex: none;
+}
