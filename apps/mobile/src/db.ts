@@ -3,6 +3,8 @@ export const TABLES = [
   'items',
   'decisions',
   'skipped',
+  /** Folders unpacked in Swipe; added in version 2. */
+  'unpacked',
   'history',
   'operations',
   'cache',
@@ -32,9 +34,14 @@ const done = (transaction: IDBTransaction) =>
 
 export function openDatabase(name = 'sorta'): Promise<Database> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(name, 1);
+    const request = indexedDB.open(name, 2);
+    // Adds what an older version lacks; existing tables keep their rows.
     request.onupgradeneeded = () => {
-      for (const table of TABLES) request.result.createObjectStore(table);
+      for (const table of TABLES) {
+        if (!request.result.objectStoreNames.contains(table)) {
+          request.result.createObjectStore(table);
+        }
+      }
     };
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {

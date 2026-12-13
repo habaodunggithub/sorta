@@ -108,8 +108,13 @@ function Detail({ trail, items, sourceName, onTrail, ...actions }: Omit<Props, '
           </div>
         ))}
         <p className="demo-label">{item.relativePath}</p>
-        <Secondary onClick={() => actions.onShowInFolder(item)}>Show in folder</Secondary>
-        <Secondary onClick={() => actions.onOpenWith(item)}>Open with another app</Secondary>
+        {/* A phone can neither point at a folder nor hand one to another app. */}
+        {!(folder && window.sorta.device) && (
+          <>
+            <Secondary onClick={() => actions.onShowInFolder(item)}>Show in folder</Secondary>
+            <Secondary onClick={() => actions.onOpenWith(item)}>Open with another app</Secondary>
+          </>
+        )}
         {folder && (
           <Secondary onClick={() => actions.onStructure(item)}>
             <Icon name="search" /> Browse structure
