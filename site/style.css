@@ -861,6 +861,16 @@ details[open] > summary::after {
   margin-top: 22px;
 }
 
+.file-for {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.dl-btn-alt {
+  margin-top: 14px;
+}
+
 .file {
   margin-top: 10px;
   width: 100%;
