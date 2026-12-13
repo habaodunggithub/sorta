@@ -20,8 +20,10 @@ linux:
 deb:
   # Debian names packages in lower case: `sudo apt remove sorta`.
   packageName: sorta
-  # Electron's usual libraries, and gio: it moves files to the Trash and lists
-  # the apps for "Open with another app".
+  # Electron's usual libraries, ALSA (Electron does not start without it, and
+  # electron-builder leaves it out), and gio: it moves files to the Trash and
+  # lists the apps for "Open with another app". On Ubuntu 24.04 libasound2t64
+  # provides libasound2.
   depends:
     - libgtk-3-0
     - libnotify4
@@ -32,6 +34,7 @@ deb:
     - libatspi2.0-0
     - libuuid1
     - libsecret-1-0
+    - libasound2
     - libglib2.0-bin
 win:
   target: [nsis]
