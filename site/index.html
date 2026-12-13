@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sorta: keep what matters</title>
+    <meta
+      name="description"
+      content="Sorta clears out photos, videos and files one card at a time. Swipe to keep or remove, find similar photos, and confirm before anything moves to the Trash. Free for personal use on Windows, Linux and Android."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#dce9de" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#14302f" media="(prefers-color-scheme: dark)" />
+    <link rel="canonical" href="https://habaodunggithub.github.io/sorta/" />
+    <link rel="icon" type="image/png" href="assets/icon.png" />
+    <link rel="apple-touch-icon" href="assets/icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Sorta: keep what matters" />
+    <meta
+      property="og:description"
+      content="Clear out photos, videos and files, one card at a time. Nothing is removed until you confirm, and then only to the Trash."
+    />
+    <meta property="og:url" content="https://habaodunggithub.github.io/sorta/" />
+    <meta
+      property="og:image"
+      content="https://habaodunggithub.github.io/sorta/assets/shots/desktop-swipe.webp"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+    <script>
+      // Before the first paint, so a dark-mode visitor never sees a light flash.
+      (function () {
+        var saved = null;
+        try {
+          saved = localStorage.getItem('sorta-theme');
+        } catch (e) {}
+        var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      })();
+    </script>
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="i-swipe" viewBox="0 0 24 24">
+          <rect x="7" y="3" width="12" height="16" rx="2.5" />
+          <path d="M4 7v11a2.5 2.5 0 0 0 2.5 2.5H14" />
+        </symbol>
+        <symbol id="i-similar" viewBox="0 0 24 24">
+          <rect x="3" y="3" width="7.5" height="7.5" rx="1.8" />
+          <rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8" />
+          <rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8" />
+          <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8" />
+        </symbol>
+        <symbol id="i-review" viewBox="0 0 24 24">
+          <path d="M9 11.5l2.2 2.2L15.5 9" />
+          <rect x="3.5" y="3.5" width="17" height="17" rx="3" />
+        </symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24">
+          <path
+            d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 12.5A1.6 1.6 0 0 0 9.1 21h5.8a1.6 1.6 0 0 0 1.6-1.5L17.5 7"
+          />
+          <path d="M10 11.5l-1 2.5 2.6.3M14.3 16.5l1-2.4-2.6-.4" />
+        </symbol>
+        <symbol id="i-folder" viewBox="0 0 24 24">
+          <path
+            d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.8l2 2.2h7.2a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"
+          />
+          <path d="M12 11v5M10 11h4" />
+        </symbol>
+        <symbol id="i-play" viewBox="0 0 24 24">
+          <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+          <path d="M10 9.2v5.6l4.6-2.8z" />
+        </symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24">
+          <path d="M12 3l7.5 3v5.6c0 4.4-3.1 8.1-7.5 9.4-4.4-1.3-7.5-5-7.5-9.4V6z" />
+          <path d="M9 12l2.2 2.2L15.3 10" />
+        </symbol>
+        <symbol id="i-theme" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M12 3.5v17A8.5 8.5 0 0 0 12 3.5z" fill="currentColor" stroke="none" />
+        </symbol>
+        <symbol id="i-sun" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="4" />
+          <path
+            d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"
+          />
+        </symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24">
+          <path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z" />
+        </symbol>
+        <symbol id="i-download" viewBox="0 0 24 24">
+          <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14" />
+        </symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></symbol>
+        <symbol id="i-undo" viewBox="0 0 24 24">
+          <path d="M9 7.5L5 11.5l4 4" />
+          <path d="M5.5 11.5H15a4.5 4.5 0 0 1 0 9h-2" />
+        </symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></symbol>
+        <symbol id="i-github" viewBox="0 0 24 24">
+          <path
+            d="M12 2.5a9.5 9.5 0 0 0-3 18.5c.5.1.6-.2.6-.5v-1.7c-2.6.6-3.2-1.2-3.2-1.2-.4-1.1-1-1.4-1-1.4-.9-.6 0-.6 0-.6.9.1 1.4 1 1.4 1 .8 1.4 2.2 1 2.7.8.1-.6.3-1 .6-1.2-2.1-.2-4.3-1-4.3-4.7 0-1 .4-1.9 1-2.6-.1-.2-.4-1.2.1-2.5 0 0 .8-.3 2.6 1a9 9 0 0 1 4.8 0c1.8-1.3 2.6-1 2.6-1 .5 1.3.2 2.3.1 2.5.6.7 1 1.5 1 2.6 0 3.7-2.2 4.5-4.4 4.7.4.3.7.9.7 1.8v2.7c0 .3.2.6.7.5A9.5 9.5 0 0 0 12 2.5z"
+            fill="currentColor"
+            stroke="none"
+          />
+        </symbol>
+        <symbol id="i-windows" viewBox="0 0 24 24">
+          <path
+            d="M3.5 5.6l7-1v6.9h-7zM12 4.4l8.5-1.2v8.3H12zM3.5 13h7v6.9l-7-1zM12 13h8.5v8.3L12 20.1z"
+            fill="currentColor"
+            stroke="none"
+          />
+        </symbol>
+        <symbol id="i-linux" viewBox="0 0 24 24">
+          <path
+            d="M12 3c-2.2 0-3.4 1.9-3.4 4.3 0 1.3.3 2.1-.6 3.4C6.8 12.4 5.5 14.4 5.5 16.6c0 .6.1 1 .3 1.4-.7.4-1.4.9-1.2 1.6.3.9 2 .6 3.3 1.2 1.1.5 2 .2 2.4-.5h3.4c.4.7 1.3 1 2.4.5 1.3-.6 3-.3 3.3-1.2.2-.7-.5-1.2-1.2-1.6.2-.4.3-.8.3-1.4 0-2.2-1.3-4.2-2.5-5.9-.9-1.3-.6-2.1-.6-3.4C15.4 4.9 14.2 3 12 3z"
+          />
+          <circle cx="10.6" cy="7.6" r=".7" fill="currentColor" stroke="none" />
+          <circle cx="13.4" cy="7.6" r=".7" fill="currentColor" stroke="none" />
+          <path d="M10.6 9.6l1.4.9 1.4-.9" />
+        </symbol>
+        <symbol id="i-android" viewBox="0 0 24 24">
+          <path d="M5.5 16.5v-4a6.5 6.5 0 0 1 13 0v4z" />
+          <path d="M8 7.5L6.5 5M16 7.5L17.5 5" />
+          <circle cx="9.5" cy="12.5" r=".8" fill="currentColor" stroke="none" />
+          <circle cx="14.5" cy="12.5" r=".8" fill="currentColor" stroke="none" />
+        </symbol>
+      </defs>
+    </svg>
+
+    <header class="top">
+      <div class="top-inner glass">
+        <a class="brand" href="#top" aria-label="Sorta, back to the top">
+          <img src="assets/icon.png" alt="" width="40" height="40" />
+          <span>Sorta</span>
+        </a>
+        <nav class="nav" aria-label="Sections">
+          <a href="#features">Features</a>
+          <a href="#how">How it works</a>
+          <a href="#safety">Safety</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <div class="top-actions">
+          <a
+            class="iconbtn"
+            href="https://github.com/habaodunggithub/sorta"
+            aria-label="Sorta on GitHub"
+          >
+            <svg class="i" aria-hidden="true"><use href="#i-github" /></svg>
+          </a>
+          <button class="iconbtn" type="button" id="theme" aria-label="Switch to dark theme">
+            <svg class="i only-light" aria-hidden="true"><use href="#i-moon" /></svg>
+            <svg class="i only-dark" aria-hidden="true"><use href="#i-sun" /></svg>
+          </button>
+          <a class="btn btn-keep btn-sm" href="#download">
+            <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" id="top" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow">Photos · Videos · Files</p>
+          <h1 id="hero-title">Keep what matters.</h1>
+          <p class="lede">
+            Sorta clears out your photos, videos and files one card at a time. Swipe to keep or
+            remove, compare look-alike shots, and confirm before anything moves to the Trash.
+          </p>
+          <div class="cta">
+            <a class="btn btn-keep btn-lg" id="hero-download" href="#download">
+              <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>
+              <span id="hero-download-label">Download Sorta</span>
+            </a>
+            <a class="btn btn-glass btn-lg" href="#how">See how it works</a>
+          </div>
+          <p class="hero-note" id="hero-note">Free for personal use · Windows, Linux and Android</p>
+          <ul class="chips" aria-label="At a glance">
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-lock" /></svg>On your device
+            </li>
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-trash" /></svg>Trash, never delete
+            </li>
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-check" /></svg>No account
+            </li>
+          </ul>
+        </div>
+        <div class="hero-shots">
+          <figure class="frame frame-desktop">
+            <img
+              class="only-light"
+              src="assets/shots/desktop-swipe.webp"
+              width="1440"
+              height="900"
+              alt="Sorta on the desktop: one photo on a glass card, with Remove, Undo and Keep below it"
+              fetchpriority="high"
+            />
+            <img
+              class="only-dark"
+              src="assets/shots/desktop-swipe-dark.webp"
+              width="1440"
+              height="900"
+              alt="Sorta on the desktop in the dark theme: one photo on a glass card, with Remove, Undo and Keep below it"
+              loading="lazy"
+            />
+          </figure>
+          <figure class="frame frame-phone">
+            <img
+              src="assets/shots/phone-swipe.webp"
+              width="390"
+              height="844"
+              alt="Sorta on an Android phone: swipe the photo left to remove or right to keep"
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section class="section" id="features" aria-labelledby="features-title">
+        <header class="section-head">
+          <p class="eyebrow">Features</p>
+          <h2 id="features-title">One file, one simple decision.</h2>
+          <p>Thousands of files feel like a chore. One card at a time does not.</p>
+        </header>
+        <ul class="features">
+          <li class="feature glass">
+            <span class="badge"
+              ><svg class="i" aria-hidden="true"><use href="#i-swipe" /></svg
+            ></span>
+            <h3>Swipe</h3>
+            <p>See one file, decide, move on: keep, remove or skip. Changed your mind? Undo.</p>
+          </li>
+          <li class="feature glass">
+            <span class="badge"
+              ><svg class="i" aria-hidden="true"><use href="#i-similar" /></svg
+            ></span>
+            <h3>Similar</h3>
+            <p>
+              Identical and near-identical photos side by side, with the best one suggested to keep.
+            </p>
+          </li>
+          <li class="feature glass">
+            <span class="badge"
+              ><svg class="i" aria-hidden="true"><use href="#i-review" /></svg
+            ></span>
+            <h3>Review</h3>
+            <p>A last look at everything marked for removal. Nothing moves until you confirm.</p>
+          </li>
+          <li class="feature glass">
+            <span class="badge"
+              ><svg class="i" aria-hidden="true"><use href="#i-trash" /></svg
+            ></span>
+            <h3>Trash, never delete</h3>
+            <p>Removed files go to the Trash or Recycle Bin, so you can still get them back.</p>
+          </li>
+          <li class="feature glass">
+            <span class="badge"
+              ><svg class="i" aria-hidden="true"><use href="#i-play" /></svg
+            ></span>
+            <h3>Real previews</h3>
+            <p>Photos (HEIC included), videos, audio, PDFs and text, right in the card.</p>
+          </li>
+          <li class="feature glass">
+            <span class="badge"
+              ><svg class="i" aria-hidden="true"><use href="#i-folder" /></svg
+            ></span>
+            <h3>Folders and ZIPs</h3>
+            <p>
+              Look inside a folder or a ZIP file before you decide. On the desktop, a whole
+              subfolder can go in one step.
+            </p>
+          </li>
+          <li class="feature glass">
+            <span class="badge"
+              ><svg class="i" aria-hidden="true"><use href="#i-lock" /></svg
+            ></span>
+            <h3>Private</h3>
+            <p>No account, no internet connection. Your files never leave your device.</p>
+          </li>
+          <li class="feature glass">
+            <span class="badge"
+              ><svg class="i" aria-hidden="true"><use href="#i-theme" /></svg
+            ></span>
+            <h3>Light and dark</h3>
+            <p>A calm glass interface over a meadow, in whichever light suits you.</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="section" id="how" aria-labelledby="how-title">
+        <header class="section-head">
+          <p class="eyebrow">How it works</p>
+          <h2 id="how-title">Decide now. Remove later.</h2>
+          <p>Marking a file changes nothing on disk. Only the final, confirmed step does.</p>
+        </header>
+        <ol class="steps">
+          <li class="step">
+            <div class="step-copy">
+              <span class="step-num" aria-hidden="true">1</span>
+              <h3>Add a folder</h3>
+              <p>
+                Choose a folder on your computer. On Android, pick your whole photo library, one
+                album or a folder.
+              </p>
+              <p class="keys" aria-label="Keyboard shortcuts on the desktop">
+                <span><kbd>←</kbd> Remove</span><span><kbd>→</kbd> Keep</span
+                ><span><kbd>Space</kbd> Skip</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> Undo</span>
+              </p>
+            </div>
+            <figure class="frame">
+              <img
+                src="assets/shots/desktop-swipe.webp"
+                width="1440"
+                height="900"
+                alt="Swipe: a photo with Remove, Undo and Keep buttons below it, and a session summary on the right"
+                loading="lazy"
+              />
+            </figure>
+          </li>
+          <li class="step">
+            <div class="step-copy">
+              <span class="step-num" aria-hidden="true">2</span>
+              <h3>Decide, file by file</h3>
+              <p>
+                Keep, remove or skip each card. In Similar, pick the best of a burst of shots and
+                let the rest go.
+              </p>
+            </div>
+            <figure class="frame">
+              <img
+                src="assets/shots/desktop-similar.webp"
+                width="1440"
+                height="900"
+                alt="Similar: four near-identical photos, with the suggested one to keep marked"
+                loading="lazy"
+              />
+            </figure>
+          </li>
+          <li class="step">
+            <div class="step-copy">
+              <span class="step-num" aria-hidden="true">3</span>
+              <h3>Review and confirm</h3>
+              <p>
+                Check the list, then confirm. The marked files go to the Trash, or the Recycle Bin
+                on Windows.
+              </p>
+            </div>
+            <figure class="frame">
+              <img
+                src="assets/shots/desktop-review.webp"
+                width="1440"
+                height="900"
+                alt="Review: the files marked for removal, with a Confirm button"
+                loading="lazy"
+              />
+            </figure>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section phones glass" aria-labelledby="phones-title">
+        <div class="phones-copy">
+          <p class="eyebrow">On Android</p>
+          <h2 id="phones-title">Your camera roll, one swipe at a time.</h2>
+          <p>
+            Swipe left to remove, right to keep. Undo sits at the top, and everything else lives
+            behind one button, so the photo gets the whole screen.
+          </p>
+          <ul class="ticks">
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-check" /></svg>Android 11 or newer
+            </li>
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-check" /></svg>Uses the system Trash,
+              which keeps files for 30 days
+            </li>
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-check" /></svg>No internet permission
+              at all
+            </li>
+          </ul>
+        </div>
+        <div class="phones-shots">
+          <figure class="frame frame-phone">
+            <img
+              src="assets/shots/phone-swipe.webp"
+              width="390"
+              height="844"
+              alt="Swipe on a phone"
+              loading="lazy"
+            />
+          </figure>
+          <figure class="frame frame-phone">
+            <img
+              src="assets/shots/phone-similar-dark.webp"
+              width="390"
+              height="844"
+              alt="Similar photos on a phone, in the dark theme"
+              loading="lazy"
+            />
+          </figure>
+          <figure class="frame frame-phone">
+            <img
+              src="assets/shots/phone-review.webp"
+              width="390"
+              height="844"
+              alt="Review on a phone"
+              loading="lazy"
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section class="section" id="safety" aria-labelledby="safety-title">
+        <header class="section-head">
+          <p class="eyebrow">Safety</p>
+          <h2 id="safety-title">Built so you can't lose a file by accident.</h2>
+          <p>
+            Sorta only ever moves files to the Trash. It never deletes them for good and never
+            changes them in any other way.
+          </p>
+        </header>
+        <ul class="safety">
+          <li class="glass">
+            <svg class="i" aria-hidden="true"><use href="#i-folder" /></svg>
+            <div>
+              <h3>Only where you point it</h3>
+              <p>
+                It works inside the folders you add, and skips hidden files,
+                <code>.git</code> folders and links.
+              </p>
+            </div>
+          </li>
+          <li class="glass">
+            <svg class="i" aria-hidden="true"><use href="#i-review" /></svg>
+            <div>
+              <h3>Checked right before it moves</h3>
+              <p>If a file changed or moved since you reviewed it, Sorta leaves it alone.</p>
+            </div>
+          </li>
+          <li class="glass">
+            <svg class="i" aria-hidden="true"><use href="#i-check" /></svg>
+            <div>
+              <h3>Honest results</h3>
+              <p>A file counts as removed only after Sorta has checked that the move worked.</p>
+            </div>
+          </li>
+          <li class="glass">
+            <svg class="i" aria-hidden="true"><use href="#i-lock" /></svg>
+            <div>
+              <h3>Keep means keep</h3>
+              <p>
+                A file you marked Keep is never removed, and neither is a folder that holds one.
+              </p>
+            </div>
+          </li>
+        </ul>
+        <details class="more glass">
+          <summary>On Windows, some files stay where they are</summary>
+          <p>
+            Windows deletes some files for good instead of keeping them in the Recycle Bin, so Sorta
+            does not touch:
+          </p>
+          <ul>
+            <li>files on USB sticks, memory cards and network drives;</li>
+            <li>files on a drive whose Recycle Bin is switched off;</li>
+            <li>anything larger than the Recycle Bin, or more at once than it can hold;</li>
+            <li>paths of 260 characters or more.</li>
+          </ul>
+          <p>
+            Removing a file from a folder that OneDrive or a similar service syncs also removes it
+            from the cloud.
+          </p>
+        </details>
+      </section>
+
+      <section class="section" id="download" aria-labelledby="download-title">
+        <header class="section-head">
+          <p class="eyebrow">Download</p>
+          <h2 id="download-title">Get Sorta.</h2>
+          <p>
+            Free for personal, study and other noncommercial use.
+            <span id="release-line">Latest release on GitHub.</span>
+          </p>
+        </header>
+        <div class="downloads">
+          <article class="dl glass" data-platform="windows">
+            <svg class="i dl-logo" aria-hidden="true"><use href="#i-windows" /></svg>
+            <h3>Windows</h3>
+            <p class="req">Windows 10 or 11, 64-bit</p>
+            <a
+              class="btn btn-keep dl-btn"
+              data-asset="-x64.exe"
+              href="https://github.com/habaodunggithub/sorta/releases/latest"
+            >
+              <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download installer
+            </a>
+            <p class="file" data-file>Sorta-Setup-&lt;version&gt;-x64.exe</p>
+            <details>
+              <summary>How to install</summary>
+              <ol>
+                <li>Run the installer.</li>
+                <li>
+                  It is not signed yet, so SmartScreen may warn about it. Choose <b>More info</b>,
+                  then <b>Run anyway</b>.
+                </li>
+                <li>
+                  It installs for your user account only, without administrator rights. Sorta then
+                  appears in the Start menu.
+                </li>
+              </ol>
+              <p>
+                To update, run the newer installer. To uninstall:
+                <b>Settings → Apps → Installed apps → Sorta</b>.
+              </p>
+            </details>
+          </article>
+          <article class="dl glass" data-platform="linux">
+            <svg class="i dl-logo" aria-hidden="true"><use href="#i-linux" /></svg>
+            <h3>Linux</h3>
+            <p class="req">A 64-bit (x86_64) distribution</p>
+            <a
+              class="btn btn-keep dl-btn"
+              data-asset="-x86_64.AppImage"
+              href="https://github.com/habaodunggithub/sorta/releases/latest"
+            >
+              <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download AppImage
+            </a>
+            <p class="file" data-file>Sorta-&lt;version&gt;-x86_64.AppImage</p>
+            <details>
+              <summary>How to run</summary>
+              <p>An AppImage runs without being installed:</p>
+              <pre><code>chmod +x Sorta-*-x86_64.AppImage
+./Sorta-*-x86_64.AppImage</code></pre>
+              <p>
+                If it does not start on Ubuntu 22.04 or newer, install FUSE 2 first:
+                <code>sudo apt install libfuse2</code> (<code>libfuse2t64</code> on Ubuntu 24.04).
+              </p>
+            </details>
+          </article>
+          <article class="dl glass" data-platform="android">
+            <svg class="i dl-logo" aria-hidden="true"><use href="#i-android" /></svg>
+            <h3>Android</h3>
+            <p class="req">Android 11 or newer</p>
+            <a
+              class="btn btn-keep dl-btn"
+              data-asset="-android.apk"
+              href="https://github.com/habaodunggithub/sorta/releases/latest"
+            >
+              <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download APK
+            </a>
+            <p class="file" data-file>Sorta-&lt;version&gt;-android.apk</p>
+            <details>
+              <summary>How to install</summary>
+              <ol>
+                <li>Open the APK on your phone.</li>
+                <li>
+                  Allow your browser or file manager to install unknown apps when Android asks.
+                </li>
+                <li>
+                  Choose <b>Install</b>. If Play Protect warns about an unknown app, install it
+                  anyway.
+                </li>
+              </ol>
+              <p>To update, install the newer APK the same way. Your decisions are kept.</p>
+            </details>
+          </article>
+        </div>
+        <p class="aside">
+          macOS and iOS are not available yet.
+          <a href="https://github.com/habaodunggithub/sorta/releases">All releases</a>
+        </p>
+      </section>
+
+      <section class="section" id="faq" aria-labelledby="faq-title">
+        <header class="section-head">
+          <p class="eyebrow">Questions</p>
+          <h2 id="faq-title">Good to know.</h2>
+        </header>
+        <div class="faq">
+          <details class="glass">
+            <summary>Is Sorta free?</summary>
+            <p>
+              Yes, for any noncommercial use: personal use, hobby projects, study, schools,
+              charities and public bodies. Selling it or building it into a paid product needs
+              written permission. It is licensed under the
+              <a href="https://github.com/habaodunggithub/sorta/blob/main/LICENSE"
+                >PolyForm Noncommercial License 1.0.0</a
+              >.
+            </p>
+          </details>
+          <details class="glass">
+            <summary>Does it upload my photos anywhere?</summary>
+            <p>
+              No. Sorta runs entirely on your device and needs no account. The Android app does not
+              even have permission to use the internet.
+            </p>
+          </details>
+          <details class="glass">
+            <summary>What if I remove the wrong file?</summary>
+            <p>
+              Before you confirm, just undo or unmark it in Review. After you confirm, the file is
+              in your Trash or Recycle Bin, and you can restore it from there. On Android the system
+              Trash keeps it for 30 days.
+            </p>
+          </details>
+          <details class="glass">
+            <summary>Which files can it show?</summary>
+            <p>
+              Photos (JPEG, PNG, WebP, HEIC and more), videos, audio, PDFs and text files preview
+              right in the card. Other files show their name, size and date, and you can open them
+              in another app.
+            </p>
+          </details>
+          <details class="glass">
+            <summary>Why does Android ask for “All files access”?</summary>
+            <p>
+              Only if you want to remove documents. Android's Trash takes photos, videos and audio
+              without it, but allows documents no other way. Sorta asks only when you confirm
+              removing documents, never at start. Without it, documents can be viewed but stay where
+              they are.
+            </p>
+          </details>
+          <details class="glass">
+            <summary>Why does my browser or Windows warn about the download?</summary>
+            <p>
+              The Windows installer is not signed with a paid certificate yet, and the Android app
+              is installed outside Google Play. Both warnings are expected; the steps under each
+              download show how to continue.
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <section class="final glass" aria-labelledby="final-title">
+        <img src="assets/icon.png" alt="" width="96" height="96" loading="lazy" />
+        <h2 id="final-title">Less clutter. More clarity.</h2>
+        <p>Your files stay yours, and nothing leaves without your say.</p>
+        <a class="btn btn-keep btn-lg" href="#download">
+          <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download Sorta
+        </a>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>
+        © 2026 Ha Van Thien Bao ·
+        <a href="https://github.com/habaodunggithub/sorta/blob/main/LICENSE"
+          >PolyForm Noncommercial 1.0.0</a
+        >
+      </p>
+      <p>
+        <a href="https://github.com/habaodunggithub/sorta">Source on GitHub</a> ·
+        <a href="https://github.com/habaodunggithub/sorta/issues">Report a problem</a> ·
+        <a href="fonts/OFL.txt">Inter font licence</a>
+      </p>
+    </footer>
+  </body>
+</html>

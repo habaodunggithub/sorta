@@ -17,6 +17,7 @@
 </p>
 
 <p align="center">
+  <a href="https://habaodunggithub.github.io/sorta/"><b>Website</b></a> ·
   <a href="#download"><b>Download</b></a> ·
   <a href="#features">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
@@ -72,7 +73,7 @@
 
 ## Download
 
-Get the file for your device from the **[latest release](https://github.com/habaodunggithub/sorta/releases/latest)**, under **Assets**.
+Get the file for your device from the **[website](https://habaodunggithub.github.io/sorta/#download)**, or from the **[latest release](https://github.com/habaodunggithub/sorta/releases/latest)** under **Assets**.
 
 | Platform       | Requires                       | File                              |
 | -------------- | ------------------------------ | --------------------------------- |
