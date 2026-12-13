@@ -103,6 +103,12 @@ export function useLibrary() {
     [commit],
   );
 
+  /** Swipe shows what is in the folder in its place. Undo packs it again. */
+  const unpack = useCallback(
+    (folderId: string) => commit({ changes: [], unpackedId: folderId }),
+    [commit],
+  );
+
   const undo = useCallback(() => {
     if (session.current.history.length === 0) return;
     setSession(undoSession(session.current));
@@ -171,6 +177,7 @@ export function useLibrary() {
     notify,
     decide,
     skipGroup,
+    unpack,
     undo,
     addFolder,
     removeFolder,

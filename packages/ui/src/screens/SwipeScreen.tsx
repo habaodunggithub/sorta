@@ -22,6 +22,8 @@ interface Props {
   onDecide: (decision: Decision) => void;
   onUndo: () => void;
   onOpen: (item: DataItem) => void;
+  /** Undefined for an item that cannot be unpacked. */
+  unpacker: (item: DataItem) => (() => void) | undefined;
   onReview: () => void;
   onRevisit: (items: DataItem[]) => void;
 }
@@ -93,6 +95,7 @@ export function SwipeScreen(props: Props) {
         sourceName={props.sourceName}
         onDecide={onDecide}
         onOpen={props.onOpen}
+        unpacker={props.unpacker}
       />
       {/* On a phone the swipe itself is Keep and Remove; Undo is at the top. */}
       {!phone && (

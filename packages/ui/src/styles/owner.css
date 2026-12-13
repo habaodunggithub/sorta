@@ -632,3 +632,57 @@
 .empty .modal-actions > * {
   flex: none;
 }
+
+/* A folder's card can be unpacked into what it holds, in Swipe. */
+.container-preview .container-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* The detail view of a folder: what is inside it, each opening its own preview. */
+.app.meadow .preview-modal .folder-panel {
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  overflow: auto;
+}
+.preview-modal .folder-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+.app.meadow .preview-modal .folder-entry {
+  min-width: 0;
+  padding: 8px;
+  border-radius: 20px;
+}
+.app.meadow .preview-modal .folder-entry :is(img, video, .thumbfallback) {
+  display: flex;
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 14px;
+  align-items: center;
+  justify-content: center;
+  background: var(--soft);
+}
+.app.meadow .preview-modal .folder-entry .thumbfallback .svgicon {
+  width: 34px;
+  height: 34px;
+}
+.app.meadow .preview-modal .folder-entry .filetag {
+  top: 14px;
+  left: 14px;
+  padding: 4px 8px;
+}
+.preview-modal .folder-entry .siminfo {
+  min-width: 0;
+}
+.app.meadow.mobile .preview-modal .folder-panel {
+  min-height: 280px;
+}
+.app.meadow.mobile .preview-modal .folder-grid {
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+}

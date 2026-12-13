@@ -1,11 +1,13 @@
 import {
   coveredIds,
   currentGroup,
+  folderContents,
   holdsKeptFile,
   itemsInScope,
   matchesKind,
   nextUndecided,
   sessionStats,
+  unpackedQueue,
   type DataItem,
   type Decision,
   type KindFilter,
@@ -50,8 +52,9 @@ type Dialog =
   | { type: 'add'; fromSources: boolean }
   | { type: 'reviewFolders' | 'cancelPlan' | 'removing' | 'results' }
   | { type: 'confirm'; blocked: Blocker[] }
-  | { type: 'preview'; item: DataItem }
-  | { type: 'openWith'; item: DataItem; apps: AppChoice[] }
+  /** The item shown last; a folder's contents can be opened one after another. */
+  | { type: 'preview'; trail: DataItem[] }
+  | { type: 'openWith'; trail: DataItem[]; apps: AppChoice[] }
   | { type: 'inspect'; listing: Listing | null | undefined };
 
 const DARK_KEY = 'sorta.dark';
@@ -109,6 +112,10 @@ export function App() {
   // A folder that was removed is no longer a valid selection.
   const folder = folders.find((f) => f.id === folderId);
   const scopeId = folder ? folder.id : null;
+  const shallow = useMemo(
+    () => new Set(folders.filter((f) => !f.subfolders).map((f) => f.id)),
+    [folders],
+  );
   const scoped = useMemo(
     () =>
       itemsInScope(items, {
@@ -120,9 +127,9 @@ export function App() {
         modifiedFromMs: filters.modifiedAfter
           ? new Date(`${filters.modifiedAfter}T00:00`).getTime()
           : undefined,
-        shallowFolderIds: new Set(folders.filter((f) => !f.subfolders).map((f) => f.id)),
+        shallowFolderIds: shallow,
       }),
-    [items, folders, scopeId, kind, filters],
+    [items, shallow, scopeId, kind, filters],
   );
   // Files inside a folder that is leaving need no decision of their own.
   const covered = useMemo(() => coveredIds(items, session.decisions), [items, session.decisions]);
@@ -131,6 +138,14 @@ export function App() {
   const similar = useSimilarGroups(comparable, mode === 'similar' && !scanning);
   const visibleIds = useMemo(() => new Set(visible.map((i) => i.id)), [visible]);
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  // Swipe goes one level at a time; a source without subfolders has nothing to unpack.
+  const queue = useMemo(() => {
+    const unpacked = session.unpackedIds.filter((id) => {
+      const item = byId.get(id);
+      return item && !shallow.has(item.folderId);
+    });
+    return unpackedQueue(visible, items, new Set(unpacked));
+  }, [visible, items, byId, shallow, session.unpackedIds]);
   const view = currentGroup(similar.groups, session, visibleIds, focusedGroup);
   const members = view.memberIds.map((id) => byId.get(id)!);
   const defaultSelection = () => {
@@ -177,26 +192,38 @@ export function App() {
   };
 
   const open = (item: DataItem) => {
-    if (isContainer(item)) inspect(() => window.sorta.inspectItem(item.id));
-    else setDialog({ type: 'preview', item });
+    if (isContainer(item) && item.kind !== 'folder') {
+      inspect(() => window.sorta.inspectItem(item.id));
+    } else {
+      setDialog({ type: 'preview', trail: [item] });
+    }
   };
 
-  const chooseApp = async (item: DataItem) => {
+  const unpacker = (item: DataItem) => {
+    if (item.kind !== 'folder' || shallow.has(item.folderId)) return undefined;
+    if (!folderContents(item, items).length) return undefined;
+    return () => {
+      library.unpack(item.id);
+      notify(`Unpacked ${item.name}`);
+    };
+  };
+
+  const chooseApp = async (trail: DataItem[]) => {
     const answer = await window.sorta
-      .openWithApps(item.id)
+      .openWithApps(trail.at(-1)!.id)
       .catch(() => ({ problem: 'Could not list your applications' }));
     if ('problem' in answer) return notify(answer.problem);
-    setDialog({ type: 'openWith', item, apps: answer.apps });
+    setDialog({ type: 'openWith', trail, apps: answer.apps });
   };
 
-  const openWith = async (item: DataItem, app: AppChoice) => {
-    setDialog({ type: 'preview', item });
-    const problem = await window.sorta.openWith(item.id, app.id);
+  const openWith = async (trail: DataItem[], app: AppChoice) => {
+    setDialog({ type: 'preview', trail });
+    const problem = await window.sorta.openWith(trail.at(-1)!.id, app.id);
     notify(problem ?? `Opening in ${app.name}`);
   };
 
   const decideCurrent = (decision: Decision) => {
-    const item = nextUndecided(visible, session.decisions);
+    const item = nextUndecided(queue, session.decisions);
     if (scanning || !item) return;
     decide([[item.id, decision]]);
     notify(decision === 'keep' ? `${TOASTS.keep} ${item.name}` : TOASTS[decision]);
@@ -293,9 +320,9 @@ export function App() {
     );
   };
 
-  const openElsewhere = async (item: DataItem) => {
-    if (!device) return chooseApp(item);
-    const problem = await device.openExternally(item.id);
+  const openElsewhere = async (trail: DataItem[]) => {
+    if (!device) return chooseApp(trail);
+    const problem = await device.openExternally(trail.at(-1)!.id);
     if (problem) notify(problem);
   };
 
@@ -309,6 +336,9 @@ export function App() {
     if (dialog) {
       if (dialog.type === 'removing') return;
       if (dialog.type === 'add' && dialog.fromSources) return setDialog({ type: 'sources' });
+      if (dialog.type === 'preview' && dialog.trail.length > 1) {
+        return setDialog({ type: 'preview', trail: dialog.trail.slice(0, -1) });
+      }
       return close();
     }
     if (mode !== 'swipe') return setMode('swipe');
@@ -355,7 +385,7 @@ export function App() {
       if (mode !== 'swipe' || e.ctrlKey || e.metaKey || e.altKey) return;
       // A focused button keeps its own Space and Enter.
       if ((e.code === 'Space' || e.key === 'Enter') && tag === 'BUTTON') return;
-      const item = nextUndecided(visible, session.decisions);
+      const item = nextUndecided(queue, session.decisions);
       if (e.key === 'ArrowLeft') decideCurrent('remove');
       else if (e.key === 'ArrowRight') decideCurrent('keep');
       else if (e.code === 'Space') decideCurrent('skip');
@@ -474,7 +504,7 @@ export function App() {
     }
     return (
       <SwipeScreen
-        items={visible}
+        items={queue}
         decisions={session.decisions}
         stats={stats}
         canUndo={session.history.length > 0}
@@ -482,6 +512,7 @@ export function App() {
         onDecide={decideCurrent}
         onUndo={undo}
         onOpen={open}
+        unpacker={unpacker}
         onReview={() => setMode('review')}
         onRevisit={(skipped) => {
           if (!skipped.length) return;
@@ -595,25 +626,28 @@ export function App() {
       )}
       {dialog?.type === 'preview' && (
         <PreviewDialog
-          item={dialog.item}
-          source={sourceName(dialog.item)}
-          onShowInFolder={() =>
-            void window.sorta.showInFolder(dialog.item.id).then((shownIt) => {
+          trail={dialog.trail}
+          items={items}
+          sourceName={sourceName}
+          onTrail={(trail) => setDialog({ type: 'preview', trail })}
+          onShowInFolder={(item) =>
+            void window.sorta.showInFolder(item.id).then((shownIt) => {
               if (shownIt) return;
               notify(
                 device ? 'Open your Files app to find this file' : 'This file is no longer there',
               );
             })
           }
-          onOpenWith={() => void openElsewhere(dialog.item)}
+          onOpenWith={() => void openElsewhere(dialog.trail)}
+          onStructure={(item) => inspect(() => window.sorta.inspectItem(item.id))}
           onClose={close}
         />
       )}
       {dialog?.type === 'openWith' && (
         <OpenWithDialog
           apps={dialog.apps}
-          onChoose={(app) => void openWith(dialog.item, app)}
-          onClose={() => setDialog({ type: 'preview', item: dialog.item })}
+          onChoose={(app) => void openWith(dialog.trail, app)}
+          onClose={() => setDialog({ type: 'preview', trail: dialog.trail })}
         />
       )}
       {dialog?.type === 'inspect' && (
