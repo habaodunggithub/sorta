@@ -126,13 +126,16 @@ function SwipeCard({ deck, item, under, source, onDecide, onOpen, unpacker }: Ca
     state.active = false;
     card.current!.classList.remove('dragging');
     deck.current!.classList.remove('tracking');
-    if (cancelled || Math.abs(state.dx) <= threshold()) {
+    const decision = state.dx < 0 ? 'remove' : 'keep';
+    // A folder that cannot be moved whole comes back, and the app says why.
+    const refused = decision === 'remove' && item.partial;
+    if (cancelled || Math.abs(state.dx) <= threshold() || refused) {
       card.current!.style.transform = '';
       stamp.current!.style.opacity = '0';
       reveal(deck.current!, 0);
+      if (refused && !cancelled) onDecide(decision);
       return;
     }
-    const decision = state.dx < 0 ? 'remove' : 'keep';
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return onDecide(decision);
     const away = Math.sign(state.dx) * window.innerWidth;
     card.current!.classList.add('leaving');

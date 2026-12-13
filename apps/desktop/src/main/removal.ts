@@ -34,6 +34,7 @@ async function obstacle(store: Store, item: ItemRecord, bin: TrashBatch): Promis
   if (!folder || !(await isContained(folder.path, item.path))) {
     return 'No longer inside the folder you added. Not moved.';
   }
+  if (item.partial) return 'Holds hidden files, links or unreadable parts. Not moved.';
   if (item.tree !== null) {
     const { decisions } = store.session();
     const kept = store

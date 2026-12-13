@@ -56,7 +56,8 @@ function firstAtOrAfter(entries: readonly Entry[], path: string): number {
 
 /**
  * Lists every visible file in a folder, plus each folder below it as an entry
- * of its own. A folder is only offered when all of it could be accounted for.
+ * of its own. A folder of which something was left out is marked partial: it
+ * can be looked into, never moved whole.
  */
 export async function scanFolder(root: string, options: ScanOptions = {}): Promise<ScannedFile[]> {
   const found: ScannedFile[] = [];
@@ -96,6 +97,7 @@ export async function scanFolder(root: string, options: ScanOptions = {}): Promi
           name,
           modifiedMs: Number(stats.mtimeMs),
           tree: null,
+          partial: false,
         });
         options.onFile?.();
       },
@@ -112,7 +114,6 @@ export async function scanFolder(root: string, options: ScanOptions = {}): Promi
   // What lies below one folder is a contiguous run of paths once they are sorted.
   entries.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   for (const [relativePath, folder] of folders) {
-    if (!folder.complete) continue;
     const prefix = `${relativePath}/`;
     const lines: string[] = [];
     let bytes = 0;
@@ -133,6 +134,7 @@ export async function scanFolder(root: string, options: ScanOptions = {}): Promi
       name: relativePath.split('/').at(-1)!,
       modifiedMs,
       tree: treeDigest(lines),
+      partial: !folder.complete,
     });
   }
   return found;

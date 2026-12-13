@@ -154,8 +154,8 @@ function parentsOf(item: DataItem): string[] {
 /**
  * Swipe's queue, one level at a time: what lies in a folder that is an item of
  * its own waits behind that folder until it is unpacked, and then takes its
- * place, in the given order. Files in a directory that is not an item (it holds
- * something hidden, say) are not held back.
+ * place, in the given order. Where directories are not items (a phone's
+ * sources), nothing is held back.
  *
  * `items` are in scope and sorted; `all` says which directories are items.
  */

@@ -7,8 +7,10 @@ export interface ScannedFile extends FileIdentity {
   relativePath: string;
   name: string;
   modifiedMs: number;
-  /** Digest of everything below a subfolder; null for a file. */
+  /** Digest of everything visible below a subfolder; null for a file. */
   tree: string | null;
+  /** A subfolder that holds something left out; it is never moved whole. */
+  partial: boolean;
 }
 
 export interface ItemRecord extends ScannedFile {
@@ -44,7 +46,8 @@ const SCHEMA = `
     dev TEXT NOT NULL,
     sha256 TEXT,
     fingerprint TEXT,
-    tree TEXT
+    tree TEXT,
+    partial INTEGER NOT NULL DEFAULT 0
   );
   CREATE INDEX IF NOT EXISTS items_folder ON items(folder_id);
   CREATE TABLE IF NOT EXISTS decisions (item_id TEXT PRIMARY KEY, decision TEXT NOT NULL);
@@ -66,6 +69,7 @@ const SCHEMA = `
 const ADDED_COLUMNS = [
   ['folders', 'subfolders', 'INTEGER NOT NULL DEFAULT 1'],
   ['items', 'tree', 'TEXT'],
+  ['items', 'partial', 'INTEGER NOT NULL DEFAULT 0'],
 ] as const;
 
 type Row = Record<string, string | number | null>;
@@ -83,6 +87,7 @@ const toRecord = (row: Row): ItemRecord => ({
   dev: row.dev as string,
   sha256: row.sha256 as string | null,
   tree: row.tree as string | null,
+  partial: row.partial === 1,
 });
 
 export class Store {
@@ -166,11 +171,12 @@ export class Store {
       const known = new Map(this.items(folderId).map((item) => [item.path, item]));
       const insert = this.db.prepare(
         `INSERT INTO items (id, folder_id, path, relative_path, name, size, mtime_ns,
-           modified_ms, ino, dev, tree) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           modified_ms, ino, dev, tree, partial) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
       const update = this.db.prepare(
         `UPDATE items SET size = ?, mtime_ns = ?, modified_ms = ?, ino = ?, dev = ?,
-           sha256 = ?, fingerprint = CASE WHEN ? THEN NULL ELSE fingerprint END, tree = ?
+           sha256 = ?, fingerprint = CASE WHEN ? THEN NULL ELSE fingerprint END, tree = ?,
+           partial = ?
          WHERE id = ?`,
       );
       const invalid: string[] = [];
@@ -189,6 +195,7 @@ export class Store {
             file.ino,
             file.dev,
             file.tree,
+            file.partial ? 1 : 0,
           );
           continue;
         }
@@ -198,7 +205,8 @@ export class Store {
           old.size !== file.size ||
           old.mtimeNs !== file.mtimeNs ||
           old.ino !== file.ino ||
-          old.tree !== file.tree;
+          old.tree !== file.tree ||
+          old.partial !== file.partial;
         update.run(
           file.size,
           file.mtimeNs,
@@ -208,6 +216,7 @@ export class Store {
           changed ? null : old.sha256,
           changed ? 1 : 0,
           file.tree,
+          file.partial ? 1 : 0,
           old.id,
         );
         if (changed) invalid.push(old.id);

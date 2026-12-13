@@ -39,6 +39,11 @@ export interface DataItem {
   modifiedMs: number;
   /** Path below the added folder, "/" separated. A "/" means it sits in a subfolder. */
   relativePath: string;
+  /**
+   * A folder holding something Sorta leaves alone (hidden, a link, another
+   * drive, unreadable): it can be unpacked or kept, never moved as a whole.
+   */
+  partial?: boolean;
 }
 
 export interface SimilarityGroup {
