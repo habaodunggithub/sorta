@@ -14,6 +14,7 @@
   <img alt="Windows, Linux and Android" src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20Android-6c8f73">
   <a href="LICENSE"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-8a9a5b"></a>
   <img alt="Works offline" src="https://img.shields.io/badge/works-offline-3d6b5a">
+  <a href="https://github.com/habaodunggithub/sorta/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/habaodunggithub/sorta?style=flat&label=stars&color=4f7a52"></a>
 </p>
 
 <p align="center">
@@ -24,6 +25,7 @@
   <a href="#screenshots">Screenshots</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#safety">Safety</a> ·
+  <a href="#support">Support</a> ·
   <a href="#license">License</a>
 </p>
 
@@ -211,6 +213,25 @@ adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 GitHub Actions then builds the three files and publishes them as a release. The Android app is signed with the key in the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` repository secrets; every update must use the same key.
 
 </details>
+
+## Support
+
+Sorta is free, and one person makes it in their spare time. If it saved you some space, here are two ways to say thanks:
+
+- ⭐ **Star this repository** with the **Star** button at the top of this page. It helps other people find Sorta, and tells me it is worth carrying on.
+- ☕ **Buy me a coffee** by scanning the VietQR code below with any Vietnamese banking app. Any amount is welcome.
+
+<p align="center">
+  <img src="site/support-qr.svg" alt="VietQR code for a bank transfer to the Vietcombank account below" width="220" height="220">
+</p>
+
+<div align="center">
+
+| Bank        | Account      | Name             |
+| ----------- | ------------ | ---------------- |
+| Vietcombank | `1024342186` | HA VAN THIEN BAO |
+
+</div>
 
 ## License
 
