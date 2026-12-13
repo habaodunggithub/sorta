@@ -97,3 +97,35 @@ async function showLatestRelease() {
 showLatestRelease().catch(() => {
   // Offline or not deployed yet: the links to the latest release page stay.
 });
+
+// The promo video: a glass play/pause button and a thin progress line replace the
+// browser's controls, which cannot be styled. Without this script the controls stay.
+const promo = document.querySelector('.frame-video');
+if (promo) {
+  const video = promo.querySelector('video');
+  const play = promo.querySelector('.video-play');
+  const bar = promo.querySelector('.video-progress');
+  const fill = bar.querySelector('span');
+  video.controls = false;
+  play.hidden = false;
+  bar.hidden = false;
+  const toggle = () => (video.paused ? video.play() : video.pause());
+  play.addEventListener('click', toggle);
+  video.addEventListener('click', toggle);
+  video.addEventListener('play', () => {
+    promo.classList.add('playing');
+    play.setAttribute('aria-label', 'Pause the video');
+  });
+  video.addEventListener('pause', () => {
+    promo.classList.remove('playing');
+    play.setAttribute('aria-label', 'Play the video');
+  });
+  video.addEventListener('timeupdate', () => {
+    fill.style.width = `${(100 * video.currentTime) / (video.duration || 1)}%`;
+  });
+  bar.addEventListener('click', (event) => {
+    const box = bar.getBoundingClientRect();
+    if (video.duration)
+      video.currentTime = ((event.clientX - box.left) / box.width) * video.duration;
+  });
+}

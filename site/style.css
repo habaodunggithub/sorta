@@ -506,6 +506,96 @@ main {
   border-radius: calc(var(--radius-lg) - 8px);
 }
 
+.frame-video {
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.frame-video {
+  position: relative;
+}
+
+/* Glass play button over the video (the browser's own controls cannot be styled). */
+.video-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  margin: -46px 0 0 -46px;
+  border: 1px solid var(--rim);
+  border-radius: 50%;
+  background: var(--glass);
+  box-shadow: var(--glass-edge), var(--glass-shadow);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  color: var(--keep);
+  cursor: pointer;
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+}
+
+.video-play .i {
+  width: 40px;
+  height: 40px;
+  fill: currentColor;
+}
+
+.video-play .play {
+  margin-left: 5px;
+}
+
+.video-play .pause,
+.frame-video.playing .video-play .play {
+  display: none;
+}
+
+.frame-video.playing .video-play .pause {
+  display: block;
+}
+
+.frame-video.playing .video-play {
+  opacity: 0;
+  transform: scale(0.9);
+}
+
+.frame-video.playing:hover .video-play,
+.frame-video.playing .video-play:focus-visible {
+  opacity: 1;
+  transform: none;
+}
+
+.video-progress {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 16px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.55);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.video-progress span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--keep);
+}
+
+.frame video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: calc(var(--radius-lg) - 8px);
+  background: #dfe7d6;
+}
+
 .frame-phone {
   padding: 6px;
   border-radius: 34px;
@@ -1084,6 +1174,25 @@ details[open] > summary::after {
 
   .phones {
     padding: 32px 18px;
+  }
+}
+
+@media (max-width: 560px) {
+  .video-play {
+    width: 64px;
+    height: 64px;
+    margin: -32px 0 0 -32px;
+  }
+
+  .video-play .i {
+    width: 28px;
+    height: 28px;
+  }
+
+  .video-progress {
+    left: 14px;
+    right: 14px;
+    bottom: 10px;
   }
 }
 
