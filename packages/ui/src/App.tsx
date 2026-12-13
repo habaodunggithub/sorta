@@ -226,7 +226,11 @@ export function App() {
     const item = nextUndecided(queue, session.decisions);
     if (scanning || !item) return;
     if (decision === 'remove' && item.partial) {
-      return notify('This folder holds hidden files or links. Unpack it instead.');
+      return notify(
+        device
+          ? 'Android cannot move a folder to Trash. Unpack it instead.'
+          : 'This folder holds hidden files or links. Unpack it instead.',
+      );
     }
     decide([[item.id, decision]]);
     notify(decision === 'keep' ? `${TOASTS.keep} ${item.name}` : TOASTS[decision]);
