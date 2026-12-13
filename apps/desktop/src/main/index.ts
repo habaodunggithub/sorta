@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session, shell } from 'electron';
 import { extensionOf, type Batch, type ImageFingerprint } from '@sorta/core';
-import type { AddFolderResult, AppChoice, Listing, RemovalReport } from '../shared/api';
+import type { AddFolderResult, AppChoice, Listing, RemovalReport } from '@sorta/ui/api';
 import { exactDuplicates, readText } from './content';
 import { Store } from './db';
 import createHeicWorker from './heic.worker?nodeWorker';

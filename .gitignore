@@ -11,8 +11,15 @@ coverage/
 Thumbs.db
 tests/visual/output/
 
+# Android build output; local.properties names this machine's SDK.
+apps/mobile/android/.gradle/
+apps/mobile/android/.kotlin/
+apps/mobile/android/build/
+apps/mobile/android/app/build/
+apps/mobile/android/local.properties
+
 # Kept on the developer's machine, not published.
-# The leading slash matters: renderer/src/design/ is source code.
+# The leading slash matters: packages/ui/src/design/ is source code.
 /tests/
 /apps/*/test/
 /packages/*/test/

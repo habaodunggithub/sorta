@@ -7,7 +7,7 @@ import {
   kindOfExtension,
   type DataItem,
 } from '@sorta/core';
-import type { AddFolderResult, Folder, ScanProgress, Snapshot } from '../shared/api';
+import type { AddFolderResult, Folder, ScanProgress, Snapshot } from '@sorta/ui/api';
 import type { FolderRecord, ItemRecord, Store } from './db';
 import { countFiles, scanFolder } from './scanner';
 

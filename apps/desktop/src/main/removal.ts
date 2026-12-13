@@ -2,7 +2,7 @@ import { constants } from 'node:fs';
 import { access } from 'node:fs/promises';
 import { dirname, sep } from 'node:path';
 import { checkIdentity } from '@sorta/core';
-import type { Blocker, RemovalResult } from '../shared/api';
+import type { Blocker, RemovalResult } from '@sorta/ui/api';
 import type { ItemRecord, Store } from './db';
 import { identityOf, isContained, statIfPresent } from './fs';
 import { inspectTree } from './walk';

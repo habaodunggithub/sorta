@@ -1,8 +1,0 @@
-{
-  "sliders": "<path d=\"M4 6h9m5 0h2M4 12h2m5 0h9M4 18h11m5 0h0\"/><circle cx=\"15.5\" cy=\"6\" r=\"2.4\"/><circle cx=\"8.5\" cy=\"12\" r=\"2.4\"/><circle cx=\"17.5\" cy=\"18\" r=\"2.4\"/>",
-  "back5": "<path d=\"M4 11a8 8 0 1 0 2.6-5.9M4 3.5v4.6h4.6\"/><text x=\"12.2\" y=\"15.4\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"700\" fill=\"currentColor\" stroke=\"none\">5</text>",
-  "forward5": "<path d=\"M20 11a8 8 0 1 1-2.6-5.9M20 3.5v4.6h-4.6\"/><text x=\"11.8\" y=\"15.4\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"700\" fill=\"currentColor\" stroke=\"none\">5</text>",
-  "sound": "<path d=\"M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4.5 4.5 0 0 1 0 6m2.5-8.5a8 8 0 0 1 0 11\"/>",
-  "muted": "<path d=\"M4 9.5h3.5L12 5.5v13l-4.5-4H4zm11.5 0 5 5m0-5-5 5\"/>",
-  "calendar": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"15.5\" rx=\"3\"/><path d=\"M8 3v4m8-4v4M3.5 10h17\"/>"
-}

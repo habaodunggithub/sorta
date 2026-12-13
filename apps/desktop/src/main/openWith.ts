@@ -2,7 +2,7 @@ import { execFile, spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { AppChoice } from '../shared/api';
+import type { AppChoice } from '@sorta/ui/api';
 
 /** Variables an AppImage points into itself; other programs must not inherit that. */
 const PATH_LISTS = ['PATH', 'XDG_DATA_DIRS', 'LD_LIBRARY_PATH', 'GSETTINGS_SCHEMA_DIR'];
