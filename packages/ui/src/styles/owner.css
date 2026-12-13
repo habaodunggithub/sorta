@@ -446,3 +446,110 @@
 .app.meadow .filter {
   padding-right: 16px;
 }
+
+/*
+ * Phones (owner): the file gets the screen. The rows of buttons (source and type,
+ * the bottom bar, Remove and Keep) are gone; one options button at the top right
+ * holds them, Undo stands beside it, and the heading is a single small line.
+ */
+.app.meadow.mobile :is(.mobilefilter, .mobilebar),
+.app.meadow.mobile .main > .deck ~ .actions {
+  display: none;
+}
+
+.app.meadow.mobile .topright {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app.meadow.mobile .topright .iconbtn:disabled {
+  opacity: 0.45;
+}
+
+/* The welcome screen keeps its heading: there is no file yet to make room for. */
+.app.meadow.mobile .main:not(:has(.drop-target)) > .hero :is(h2, p) {
+  display: none;
+}
+
+.app.meadow.mobile .main:not(:has(.drop-target)) > .hero {
+  align-items: center;
+  margin: 0 2px 6px;
+}
+
+.app.meadow.mobile .main:not(:has(.drop-target)) > .hero .eyebrow {
+  margin: 0;
+}
+
+.app.meadow.mobile .progress {
+  margin-bottom: 8px;
+}
+
+/* The one line that says how to decide: it must read on the grass behind it. */
+.app.meadow.mobile :is(.hint, .hint .linkbtn) {
+  color: var(--ink);
+}
+
+.appmenu-root {
+  position: relative;
+}
+
+.app.meadow.mobile .menubtn {
+  position: relative;
+}
+
+.app.meadow.mobile .menubtn .count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 17px;
+  height: 17px;
+  margin: 0;
+  padding: 0 4px;
+  border: 1px solid var(--glass-rim);
+  border-radius: 9px;
+  background: var(--glass-green);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+}
+
+.app.meadow > .popup.appmenu {
+  width: 256px;
+}
+
+.app.meadow > .popup.appmenu button {
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.app.meadow > .popup.appmenu button > span:not(.count) {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app.meadow > .popup.appmenu button :is(.svgicon, .count) {
+  flex: none;
+}
+
+.app.meadow > .popup.appmenu button[role='menuitem'] > .svgicon + span + .svgicon {
+  width: 13px;
+}
+
+.app.meadow > .popup.appmenu button:is([aria-current='page'], [aria-checked='true']) {
+  background: var(--glass-green);
+  box-shadow: var(--glass-small-edge), var(--glass-small-shadow);
+  font-weight: 700;
+}
+
+.app.meadow > .popup.appmenu hr {
+  flex: none;
+  width: 92%;
+  margin: 3px auto;
+  border: 0;
+  border-top: 1px solid var(--glass-rim);
+}

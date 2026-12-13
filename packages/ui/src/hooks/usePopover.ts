@@ -8,21 +8,28 @@ interface Options {
    * that blurs its backdrop cannot blur anything itself.
    */
   floating?: boolean;
+  /** Which edge of a floating panel lines up with its button. */
+  align?: 'start' | 'end';
 }
 
 const FOCUSABLE = 'button:not(:disabled):not([tabindex="-1"])';
 
 /** Opens upwards when there is not enough room below. */
-function place(button: HTMLElement, panel: HTMLElement, { scrolls, floating }: Options): void {
+function place(
+  button: HTMLElement,
+  panel: HTMLElement,
+  { scrolls, floating, align }: Options,
+): void {
   const box = button.getBoundingClientRect();
   const below = window.innerHeight - box.bottom - 18;
   const above = box.top - 18;
   const up = below < Math.min(380, panel.scrollHeight) && above > below;
   if (floating) {
     panel.style.position = 'fixed';
-    panel.style.left = `${box.left}px`;
-    panel.style.right = 'auto';
-    if (scrolls) panel.style.width = `${box.width}px`;
+    panel.style.left = align === 'end' ? 'auto' : `${box.left}px`;
+    panel.style.right = align === 'end' ? `${window.innerWidth - box.right}px` : 'auto';
+    // A dropdown is as wide as its field; a menu from the corner keeps its own width.
+    if (scrolls && align !== 'end') panel.style.width = `${box.width}px`;
     panel.style.top = up ? 'auto' : `${box.bottom + 12}px`;
     panel.style.bottom = up ? `${window.innerHeight - box.top + 12}px` : 'auto';
   } else {
@@ -44,7 +51,7 @@ function place(button: HTMLElement, panel: HTMLElement, { scrolls, floating }: O
  * A button with a panel under it: closes on a click outside or Escape, and keeps
  * its keys away from the shortcuts of the page and the dialog around it.
  */
-export function usePopover({ scrolls = true, floating = false }: Options = {}) {
+export function usePopover({ scrolls = true, floating = false, align = 'start' }: Options = {}) {
   /** Where a floating panel is rendered; null while closed. */
   const [host, setHost] = useState<Element | null>(null);
   const [open, setOpenState] = useState(false);
@@ -59,11 +66,11 @@ export function usePopover({ scrolls = true, floating = false }: Options = {}) {
 
   useLayoutEffect(() => {
     if (!open) return;
-    place(button.current!, panel.current!, { scrolls, floating });
+    place(button.current!, panel.current!, { scrolls, floating, align });
     panel
       .current!.querySelector<HTMLElement>('[aria-selected=true], [data-start]')
       ?.focus({ preventScroll: true });
-  }, [open, scrolls, floating]);
+  }, [open, scrolls, floating, align]);
 
   useEffect(() => {
     if (!open) return;
@@ -75,14 +82,14 @@ export function usePopover({ scrolls = true, floating = false }: Options = {}) {
         setOpenState(false);
       }
     };
-    const resize = () => place(button.current!, panel.current!, { scrolls, floating });
+    const resize = () => place(button.current!, panel.current!, { scrolls, floating, align });
     document.addEventListener('click', outside);
     window.addEventListener('resize', resize);
     return () => {
       document.removeEventListener('click', outside);
       window.removeEventListener('resize', resize);
     };
-  }, [open, scrolls, floating]);
+  }, [open, scrolls, floating, align]);
 
   const close = () => {
     setOpen(false);

@@ -4,5 +4,7 @@
   "forward5": "<path d=\"M20 11a8 8 0 1 1-2.6-5.9M20 3.5v4.6h-4.6\"/><text x=\"11.8\" y=\"15.4\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"700\" fill=\"currentColor\" stroke=\"none\">5</text>",
   "sound": "<path d=\"M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4.5 4.5 0 0 1 0 6m2.5-8.5a8 8 0 0 1 0 11\"/>",
   "muted": "<path d=\"M4 9.5h3.5L12 5.5v13l-4.5-4H4zm11.5 0 5 5m0-5-5 5\"/>",
+  "more": "<circle cx=\"12\" cy=\"5\" r=\"1.5\" fill=\"currentColor\"/><circle cx=\"12\" cy=\"12\" r=\"1.5\" fill=\"currentColor\"/><circle cx=\"12\" cy=\"19\" r=\"1.5\" fill=\"currentColor\"/>",
+  "back": "<path d=\"m15 18-6-6 6-6\"/>",
   "calendar": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"15.5\" rx=\"3\"/><path d=\"M8 3v4m8-4v4M3.5 10h17\"/>"
 }

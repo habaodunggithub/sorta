@@ -99,9 +99,12 @@ export function SimilarScreen({ view, members, selection, ...props }: Props) {
         <button className="linkbtn" onClick={props.onSkip}>
           Skip group
         </button>
-        <button className="linkbtn" onClick={props.onUndo} disabled={!props.canUndo}>
-          Undo
-        </button>
+        {/* A phone has Undo at the top. */}
+        {!window.sorta.device && (
+          <button className="linkbtn" onClick={props.onUndo} disabled={!props.canUndo}>
+            Undo
+          </button>
+        )}
       </div>
     </>
   );

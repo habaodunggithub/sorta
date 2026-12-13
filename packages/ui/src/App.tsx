@@ -13,8 +13,8 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AppChoice, Blocker, Listing, RemovalResult } from './api';
 import { Icon } from './components/Icon';
-import { MobileFilters } from './components/MobileFilters';
-import { NavButtons, type Mode } from './components/NavButtons';
+import { MobileMenu } from './components/MobileMenu';
+import type { Mode } from './components/NavButtons';
 import { SessionSummary } from './components/SessionSummary';
 import { Sidebar } from './components/Sidebar';
 import brandmark from './design/assets/brandmark.png';
@@ -504,14 +504,39 @@ export function App() {
           <span className="pill">
             <Icon name="shield" /> On device
           </span>
-          <button
-            className="iconbtn"
-            title="Settings"
-            aria-label="Settings"
-            onClick={() => setDialog({ type: 'settings' })}
-          >
-            <Icon name="settings" />
-          </button>
+          {device ? (
+            <>
+              <button
+                className="iconbtn undobtn"
+                title="Undo"
+                aria-label="Undo"
+                disabled={!session.history.length}
+                onClick={undo}
+              >
+                <Icon name="undo" />
+              </button>
+              <MobileMenu
+                mode={mode}
+                pendingCount={pending.length}
+                folderName={folder?.name ?? null}
+                kind={kind}
+                onMode={setMode}
+                onSources={() => setDialog({ type: 'sources' })}
+                onKind={setKind}
+                onFilters={() => setDialog({ type: 'filters' })}
+                onSettings={() => setDialog({ type: 'settings' })}
+              />
+            </>
+          ) : (
+            <button
+              className="iconbtn"
+              title="Settings"
+              aria-label="Settings"
+              onClick={() => setDialog({ type: 'settings' })}
+            >
+              <Icon name="settings" />
+            </button>
+          )}
         </div>
       </header>
       <div className="shell">
@@ -525,18 +550,7 @@ export function App() {
           onKind={setKind}
           onFilters={() => setDialog({ type: 'filters' })}
         />
-        <section className="main">
-          {device && (
-            <MobileFilters
-              folderName={folder?.name ?? null}
-              kind={kind}
-              onSources={() => setDialog({ type: 'sources' })}
-              onKind={setKind}
-              onFilters={() => setDialog({ type: 'filters' })}
-            />
-          )}
-          {main()}
-        </section>
+        <section className="main">{main()}</section>
         <SessionSummary stats={stats} onReview={() => setMode('review')} />
       </div>
       <footer className="footer">
@@ -547,11 +561,6 @@ export function App() {
         </span>
         <span>Less clutter. More clarity.</span>
       </footer>
-      {device && (
-        <nav className="mobilebar">
-          <NavButtons mode={mode} pendingCount={pending.length} onMode={setMode} />
-        </nav>
-      )}
 
       {dialog?.type === 'sources' && (
         <SourcesDialog

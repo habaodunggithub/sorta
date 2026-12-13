@@ -70,18 +70,17 @@ function cardWidth(card: HTMLElement, space: Space): number | null {
   ].reduce((sum, value) => sum + parseFloat(value), 0);
   // The video controls take height that the picture must leave free.
   const bar = card.querySelector<HTMLElement>(':scope > .videobar');
-  // The prototype's limit, tightened when a long name or the controls need more room.
-  // The room the prototype leaves below the card for the buttons and the bar.
   const mobile = isMobile(card);
-  const reserve = mobile ? 245 : 235;
-  const cap = Math.max(
-    // A short phone has less to give than any desktop window.
-    mobile ? 90 : 150,
-    Math.min(
-      window.innerHeight - space.top - reserve - (bar?.offsetHeight ?? 0),
-      space.height - (card.offsetHeight - preview.offsetHeight),
-    ),
-  );
+  // What the card's name, padding and video controls leave of the room there is.
+  const free = space.height - (card.offsetHeight - preview.offsetHeight);
+  // The prototype's limit, tightened when a long name or the controls need more room.
+  // A phone has nothing below the card to keep clear, and less room to give.
+  const cap = mobile
+    ? Math.max(90, free)
+    : Math.max(
+        150,
+        Math.min(window.innerHeight - space.top - 235 - (bar?.offsetHeight ?? 0), free),
+      );
   const mediaWidth = Math.floor(cap * ratio);
   // A tall video keeps its shape inside a card that is wider than the picture.
   if (bar) put(preview, '--fit-media', `${mediaWidth}px`);
@@ -89,17 +88,6 @@ function cardWidth(card: HTMLElement, space: Space): number | null {
   else if (mobile) put(preview, '--fit-width', `${mediaWidth}px`);
   const narrowest = bar ? CONTROLS_WIDTH : mobile ? NAME_WIDTH : 0;
   return Math.min(space.width, Math.max(narrowest, Math.floor(cap * ratio + padding)));
-}
-
-/**
- * A preview without a picture has a fixed height in the design. On a short phone
- * it gives up height, so that the buttons keep their place.
- */
-function limitPreview(card: HTMLElement, room: number): void {
-  const preview = card.querySelector<HTMLElement>(':scope > .preview:not(.media-fit)');
-  if (!preview) return;
-  const rest = card.offsetHeight - preview.offsetHeight;
-  put(preview, '--room', `${Math.floor(Math.max(90, room - rest))}px`);
 }
 
 /**
@@ -121,7 +109,8 @@ function sizeDeck(deck: HTMLElement): void {
   const space = {
     top: deck.getBoundingClientRect().top,
     width: main.clientWidth,
-    height: deckSlot(deck, main),
+    // On a phone the deck fills what is left of the screen, so it is the room.
+    height: isMobile(deck) ? deck.clientHeight : deckSlot(deck, main),
   };
 
   if (top) {
@@ -133,12 +122,9 @@ function sizeDeck(deck: HTMLElement): void {
       put(deck, '--fit-deck', `${width}px`);
     }
   }
-  if (under) put(under, '--own', `${cardWidth(under, space) ?? main.clientWidth}px`);
-  if (isMobile(deck)) {
-    if (top) limitPreview(top, space.height);
-    if (under) limitPreview(under, space.height);
-  }
-  if (!under || !top) return;
+  if (!under) return;
+  put(under, '--own', `${cardWidth(under, space) ?? main.clientWidth}px`);
+  if (!top) return;
   // Small enough to hide behind the top card, whatever its own shape.
   const scale =
     WAITING_SCALE *
@@ -195,7 +181,7 @@ function layout(app: HTMLElement): void {
   const widest = (group.clientWidth - (columns - 1) * gap) / columns;
   const mobile = isMobile(group);
   const short = viewport <= 800 && !mobile;
-  const reserve = mobile ? 180 : short ? 175 : 185;
+  const reserve = mobile ? 120 : short ? 175 : 185;
   const free = viewport - group.getBoundingClientRect().top - reserve;
   const cap = Math.max(
     100,

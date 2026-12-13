@@ -39,7 +39,8 @@
   max-width: 560px;
   min-height: 0;
   margin-inline: auto;
-  padding: 0 calc(var(--inset-right, 0px) + 13px) 0 calc(var(--inset-left, 0px) + 13px);
+  padding: 0 calc(var(--inset-right, 0px) + 8px) calc(var(--inset-bottom, 0px) + 6px)
+    calc(var(--inset-left, 0px) + 8px);
   overflow: hidden auto;
   scrollbar-width: none;
 }
@@ -48,55 +49,71 @@
   flex-shrink: 0;
 }
 
-.app.meadow.mobile .main > :is(.mobilefilter, .hero, .progress, .group-tools, .review-tools) {
+.app.meadow.mobile .main > :is(.hero, .progress, .group-tools, .review-tools) {
   align-self: stretch;
 }
 
-.app.meadow.mobile .mobilefilter {
-  margin: 4px 0 8px;
-  width: auto;
-}
-
-.app.meadow.mobile .mobilefilter .pill > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.app.meadow.mobile .mobilefilter .iconbtn {
-  flex: none;
-  align-self: center;
-}
-
-.app.meadow.mobile .mobilebar {
-  flex: none;
-  align-self: center;
-  width: calc(100% - 24px);
-  max-width: 536px;
-  margin: 8px 0 calc(var(--inset-bottom, 0px) + 8px);
-}
-
-.app.meadow.mobile .mobilebar button {
-  min-width: 76px;
-}
-
-/*
- * Swiping: everything fits without scrolling, Remove, Undo and Keep stay at the
- * bottom at one width, and no card reaches them.
- */
 .app.meadow.mobile .main:has(> .deck) {
   overflow: visible;
 }
 
+/*
+ * Swiping: the deck takes all the height that is left, and the card stands in the
+ * middle of it. The one waiting underneath is centred the same way, so that it
+ * does not move when it becomes the top one.
+ */
 .app.meadow.mobile .main > .deck {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: center;
   align-self: center;
-  margin-bottom: 8px;
+  min-height: 0;
+  margin-bottom: 2px;
 }
 
-.app.meadow.mobile .main > .deck + .actions {
-  align-self: center;
-  width: 100%;
-  max-width: 520px;
-  margin: auto 0 0;
+.app.meadow.mobile .deck .filecard {
+  padding: 8px;
+}
+
+.app.meadow.mobile .deck .filecard.under {
+  top: 0;
+  bottom: 0;
+  height: max-content;
+  margin-block: auto;
+}
+
+/* A preview without a picture fills its card, and the card fills the deck. */
+.app.meadow.mobile .deck > .filecard:has(> .preview:not(.media-fit)) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.app.meadow.mobile .deck > .filecard > .preview:not(.media-fit) {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+  container-type: size;
+}
+
+.app.meadow.mobile .deck .docpreview {
+  width: 94%;
+  height: 96%;
+}
+
+.app.meadow.mobile .main > .hint {
+  justify-content: center;
+}
+
+/* For a screen reader only; see SwipeScreen. */
+.app.meadow.mobile .sronly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .app.meadow.mobile .filecard {
@@ -122,16 +139,7 @@
   -webkit-line-clamp: 2;
 }
 
-/*
- * A preview without a picture gives up height on a short phone, not the buttons;
- * what it shows is trimmed to fit.
- */
-.app.meadow.mobile .deck .filecard > .preview:not(.media-fit) {
-  min-height: 0;
-  max-height: var(--room, none);
-  container-type: size;
-}
-
+/* A short card trims what it shows. */
 @container (max-height: 270px) {
   .app.meadow.mobile .deck .container-preview :is(.container-mini, .container-emblem) {
     display: none;
@@ -156,12 +164,7 @@
   }
 
   .app.meadow.mobile .progress {
-    margin-bottom: 8px;
-  }
-
-  .app.meadow.mobile .mobilebar button {
-    padding-block: 4px;
-    gap: 2px;
+    margin-bottom: 6px;
   }
 }
 
@@ -267,9 +270,12 @@
   margin-top: 8px;
 }
 
-/* Over the bottom bar as in the design, and never in the way of a tap. */
+/*
+ * At the bottom, over the line of hints rather than the card, and never in the
+ * way of a tap.
+ */
 .app.meadow.mobile .toast {
-  bottom: calc(var(--inset-bottom, 0px) + 22px);
+  bottom: calc(var(--inset-bottom, 0px) + 2px);
   pointer-events: none;
   max-width: calc(100% - 24px);
   white-space: normal;

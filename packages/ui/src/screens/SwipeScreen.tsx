@@ -41,6 +41,7 @@ function usePrefetch(upcoming: DataItem[]) {
 
 export function SwipeScreen(props: Props) {
   const { items, decisions, canUndo, onDecide, onUndo } = props;
+  const phone = !!window.sorta.device;
   const current = nextUndecided(items, decisions);
   const done = items.filter((item) => decisions[item.id]).length;
   usePrefetch(items.filter((item) => !decisions[item.id]).slice(1, 3));
@@ -93,23 +94,33 @@ export function SwipeScreen(props: Props) {
         onDecide={onDecide}
         onOpen={props.onOpen}
       />
-      <div className="actions">
-        <button className="act remove" onClick={() => onDecide('remove')}>
-          <Icon name="x" /> Remove
-        </button>
-        <button className="act undo" aria-label="Undo" onClick={onUndo} disabled={!canUndo}>
-          <Icon name="undo" />
-        </button>
-        <button className="act keep" onClick={() => onDecide('keep')}>
-          <Icon name="check" /> Keep
-        </button>
-      </div>
+      {/* On a phone the swipe itself is Keep and Remove; Undo is at the top. */}
+      {!phone && (
+        <div className="actions">
+          <button className="act remove" onClick={() => onDecide('remove')}>
+            <Icon name="x" /> Remove
+          </button>
+          <button className="act undo" aria-label="Undo" onClick={onUndo} disabled={!canUndo}>
+            <Icon name="undo" />
+          </button>
+          <button className="act keep" onClick={() => onDecide('keep')}>
+            <Icon name="check" /> Keep
+          </button>
+        </div>
+      )}
       <div className="hint">
-        <span>{window.sorta.device ? 'Swipe left or right' : '← Remove · → Keep'}</span>
+        <span>{phone ? 'Swipe left to remove · right to keep' : '← Remove · → Keep'}</span>
         <button className="linkbtn" onClick={() => onDecide('skip')}>
-          {window.sorta.device ? 'Skip' : 'Skip (Space)'}
+          {phone ? 'Skip' : 'Skip (Space)'}
         </button>
       </div>
+      {phone && (
+        // A screen reader cannot swipe a card: it gets the two decisions as buttons.
+        <div className="sronly">
+          <button onClick={() => onDecide('remove')}>Remove this file</button>
+          <button onClick={() => onDecide('keep')}>Keep this file</button>
+        </div>
+      )}
     </>
   );
 }
