@@ -1,0 +1,102 @@
+name: macOS probe
+
+# Temporary, while the Mac version is built without a Mac at hand: checks on a
+# real Mac what the code assumes of macOS, and shows the app running there.
+# Remove before feat/macos is merged.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Hidden flags, packages and find
+        shell: bash
+        run: |
+          set -x
+          d="$RUNNER_TEMP/probe/a"
+          mkdir -p "$d/.dot" "$d/Photos Library.photoslibrary/originals" "$d/sub" "$d/hiddir"
+          echo x > "$d/visible.txt"
+          echo x > "$d/hid.txt"
+          echo x > "$d/hiddir/in.txt"
+          echo x > "$d/Photos Library.photoslibrary/originals/p.jpg"
+          echo x > "$d/sub/hid2.txt"
+          chflags hidden "$d/hid.txt" "$d/hiddir" "$d/sub/hid2.txt"
+          node -e "
+            const s = require('fs').readFileSync('packages/core/src/safety.ts', 'utf8');
+            const types = s.match(/MAC_PACKAGE_TYPES[^=]*= \(([\s\S]*?)\)\.split/)[1].replace(/['+\s]+/g, ' ').trim().split(' ');
+            const pk = types.flatMap((t, i) => [...(i ? ['-o'] : []), '-iname', '*.' + t]);
+            const args = ['-x', process.argv[1], '-mindepth', '1', '(', '-name', '.*', '-prune', ')', '-o', '(', '-flags', '+hidden', '-print0', '-prune', ')', '-o', '(', '-type', 'd', '(', ...pk, ')', '-prune', ')'];
+            const out = require('child_process').execFileSync('/usr/bin/find', args, { encoding: 'utf8' });
+            const found = out.split('\0').filter(Boolean).map((p) => p.slice(process.argv[1].length + 1)).sort();
+            console.log(found);
+            if (JSON.stringify(found) !== JSON.stringify(['hid.txt', 'hiddir', 'sub/hid2.txt'])) process.exit(1);
+          " "$d"
+          /usr/bin/stat -f '%f %N' -- "$d/hiddir" "$d/sub" "$d/visible.txt"
+
+      - name: Blocks of small, empty and compressed files
+        shell: bash
+        run: |
+          d="$RUNNER_TEMP/probe/blocks"
+          mkdir -p "$d"
+          printf x > "$d/one-byte"
+          : > "$d/empty"
+          head -c 100000 /dev/zero > "$d/zeros"
+          ditto --hfsCompression "$d/zeros" "$d/zeros-compressed"
+          printf 'small text' > "$d/small"
+          ditto --hfsCompression "$d/small" "$d/small-compressed"
+          /usr/bin/stat -f '%z bytes, %b blocks, flags %Xf: %N' "$d"/*
+
+      - name: Open with (the lister script from the source)
+        shell: bash
+        run: |
+          node -e "
+            const s = require('fs').readFileSync('apps/desktop/src/main/macos/openWith.ts', 'utf8');
+            process.stdout.write(s.match(/const LISTER = \`([\s\S]*?)\`;/)[1]);
+          " > "$RUNNER_TEMP/lister.js"
+          for ext in txt jpg pdf mp4 html; do
+            f="$RUNNER_TEMP/probe/sample.$ext"
+            echo x > "$f"
+            /usr/bin/osascript -l JavaScript "$RUNNER_TEMP/lister.js" "$f"
+            echo
+          done
+
+      - name: Build the app
+        run: pnpm build && pnpm --filter @sorta/desktop exec electron-builder --mac dir
+
+      - name: Start it and take screenshots
+        shell: bash
+        run: |
+          app=$(ls -d apps/desktop/release/mac*/Sorta.app | head -1)
+          echo "$app"
+          codesign -dv "$app" 2>&1 | tail -5
+          mkdir -p shots
+          "$app/Contents/MacOS/Sorta" --user-data-dir="$RUNNER_TEMP/profile" > shots/log.txt 2>&1 &
+          pid=$!
+          sleep 20
+          screencapture -x shots/welcome.png || echo "no screenshot"
+          kill -0 "$pid"
+          osascript -e 'tell application "System Events" to keystroke "q" using command down' || true
+          sleep 3
+          kill "$pid" 2>/dev/null && echo "still running after Cmd+Q" || echo "quit"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: probe-${{ matrix.os }}
+          path: shots
