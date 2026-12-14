@@ -21,6 +21,7 @@ import { SessionSummary } from './components/SessionSummary';
 import { Sidebar } from './components/Sidebar';
 import brandmark from './design/assets/brandmark.png';
 import { AddFolderDialog } from './dialogs/AddFolderDialog';
+import { CloudFilesDialog } from './dialogs/CloudFilesDialog';
 import { CompareDialog } from './dialogs/CompareDialog';
 import { FiltersDialog, NO_FILTERS, type Filters } from './dialogs/FiltersDialog';
 import { FolderFilterDialog } from './dialogs/FolderFilterDialog';
@@ -100,13 +101,22 @@ export function App() {
   const inspection = useRef(0);
 
   useFitMedia(app);
+  // A folder holds files kept only in the cloud (Mac): asked once per folder and
+  // run, after its scan and when nothing else is open. Closing leaves them out for now.
+  const [cloudAsked, setCloudAsked] = useState<ReadonlySet<string>>(new Set());
+  const cloudQuestion =
+    dialog === null && !library.scanning
+      ? library.folders.find((f) => f.cloudOnly && !cloudAsked.has(f.id))
+      : undefined;
+  const dismissCloud = (id: string) => setCloudAsked((asked) => new Set(asked).add(id));
   // A video on the card must not keep sounding behind a dialog.
-  const dialogOpen = dialog !== null;
+  const dialogOpen = dialog !== null || cloudQuestion !== undefined;
   useEffect(() => {
     if (!dialogOpen) return;
     app.current?.querySelectorAll<HTMLVideoElement>('.shell video').forEach((v) => v.pause());
   }, [dialogOpen]);
   useEffect(() => window.sorta.onRemovalProgress((done, total) => setRemoval({ done, total })), []);
+
   useEffect(() => (device ?? window.sorta).setDark?.(dark), [device, dark]);
 
   // A folder that was removed is no longer a valid selection.
@@ -380,11 +390,12 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (dialog?.type !== 'removing') close();
+        if (cloudQuestion) dismissCloud(cloudQuestion.id);
+        else if (dialog?.type !== 'removing') close();
         return;
       }
       const tag = document.activeElement?.tagName ?? '';
-      if (dialog || e.repeat || ['SELECT', 'INPUT', 'VIDEO', 'AUDIO'].includes(tag)) return;
+      if (dialogOpen || e.repeat || ['SELECT', 'INPUT', 'VIDEO', 'AUDIO'].includes(tag)) return;
       if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         return undo();
@@ -745,6 +756,17 @@ export function App() {
             unmark(pending, 'Removal plan cancelled');
           }}
           onClose={close}
+        />
+      )}
+      {cloudQuestion?.cloudOnly && (
+        <CloudFilesDialog
+          folder={cloudQuestion}
+          count={cloudQuestion.cloudOnly}
+          onAnswer={(download) => {
+            dismissCloud(cloudQuestion.id);
+            void library.setCloudFiles(cloudQuestion.id, download);
+          }}
+          onClose={() => dismissCloud(cloudQuestion.id)}
         />
       )}
       {dialog?.type === 'settings' && (

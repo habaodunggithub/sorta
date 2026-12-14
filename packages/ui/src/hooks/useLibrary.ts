@@ -149,6 +149,26 @@ export function useLibrary() {
     void window.sorta.setSubfolders(id, on);
   }, []);
 
+  /** Shows a folder's cloud-only files, which needs a new scan, or leaves them out. */
+  const setCloudFiles = useCallback(
+    async (id: string, download: boolean) => {
+      if (!window.sorta.setCloudFiles) return;
+      if (download) {
+        setScan({ found: 0, total: 0 });
+        setScanning(true);
+      }
+      running.current += 1;
+      try {
+        adopt(await window.sorta.setCloudFiles(id, download));
+      } catch {
+        notify('Could not save that choice');
+      } finally {
+        finished();
+      }
+    },
+    [adopt, notify, finished],
+  );
+
   const resetSession = useCallback(async () => {
     adopt(await window.sorta.resetSession());
     notify('Session reset');
@@ -182,6 +202,7 @@ export function useLibrary() {
     addFolder,
     removeFolder,
     setSubfolders,
+    setCloudFiles,
     rescan,
     resetSession,
     confirmRemoval,
