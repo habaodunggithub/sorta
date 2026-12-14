@@ -1,4 +1,5 @@
 import { mkdirSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
   app,
@@ -19,6 +20,7 @@ import { Store } from './db';
 import createHeicWorker from './heic.worker?nodeWorker';
 import { listFolder, listZip } from './inspect';
 import { Library } from './library';
+import { applicationsFor as macApplicationsFor } from './macos/openWith';
 import { isRunnable, locateItem } from './open';
 import { applicationsFor } from './openWith';
 import { Pictures } from './pictures';
@@ -32,9 +34,21 @@ import { recycleBinRules } from './windows/recycleBin';
 
 const devUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'];
 const windows = process.platform === 'win32';
-const listApplications = windows ? windowsApplicationsFor : applicationsFor;
+const mac = process.platform === 'darwin';
+const listApplications = windows
+  ? windowsApplicationsFor
+  : mac
+    ? macApplicationsFor
+    : applicationsFor;
+// A Mac's Trash, like Linux's, keeps an item or refuses it: it never deletes for good.
 const trashRules = windows ? recycleBinRules() : plainTrash;
-const trashAddress = windows ? 'shell:RecycleBinFolder' : 'trash:///';
+const openTrash = mac
+  ? () => shell.openPath(join(homedir(), '.Trash')).then((problem) => problem === '')
+  : () =>
+      shell.openExternal(windows ? 'shell:RecycleBinFolder' : 'trash:///').then(
+        () => true,
+        () => false,
+      );
 let window: BrowserWindow | null = null;
 
 registerScheme();
@@ -90,6 +104,7 @@ function registerIpc(store: Store, library: Library): void {
   handle('add-path', (path: string) => library.addFolder(path));
   handle('remove-folder', (id: string) => library.removeFolder(id));
   handle('set-subfolders', (id: string, on: boolean) => store.setSubfolders(id, on));
+  handle('set-cloud-files', (id: string, download: boolean) => library.setCloudFiles(id, download));
   handle('commit', (batch: Batch) => store.commit(batch));
   handle('undo', () => store.undo());
   handle('reset-session', () => {
@@ -108,12 +123,7 @@ function registerIpc(store: Store, library: Library): void {
     );
     return { results, snapshot: library.snapshot() };
   });
-  handle('open-trash', () =>
-    shell.openExternal(trashAddress).then(
-      () => true,
-      () => false,
-    ),
-  );
+  handle('open-trash', openTrash);
   handle('show-in-folder', async (id: string) => {
     const item = await locateItem(store, id);
     if (item) shell.showItemInFolder(item.path);
@@ -191,7 +201,12 @@ async function start(): Promise<void> {
     window?.webContents.send('sorta:scan-progress', progress),
   );
 
-  Menu.setApplicationMenu(null);
+  // A Mac keeps its menu bar: without it, Quit, Hide and Copy have no shortcut.
+  Menu.setApplicationMenu(
+    mac
+      ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }])
+      : null,
+  );
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, allow) =>
     allow(false),
   );
