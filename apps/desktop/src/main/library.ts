@@ -6,22 +6,30 @@ import {
   foldersOverlap,
   kindOfExtension,
   type DataItem,
+  type FolderRules,
 } from '@sorta/core';
 import type { AddFolderResult, Folder, ScanProgress, Snapshot } from '@sorta/ui/api';
 import type { FolderRecord, ItemRecord, Store } from './db';
+import { isInHiddenFolder as isInMacHiddenFolder } from './macos/hidden';
 import { countFiles, scanFolder } from './scanner';
-import { isInHiddenFolder } from './windows/hidden';
+import { isInHiddenFolder as isInWindowsHiddenFolder } from './windows/hidden';
 
 const PROGRESS_STEP = 100;
 
 export class Library {
   private readonly unavailable = new Set<string>();
+  /** Cloud-only files each folder left out at its last scan. */
+  private readonly cloudOnly = new Map<string, number>();
   private abort?: AbortController;
+  private readonly rules: FolderRules;
 
   constructor(
     private readonly store: Store,
     private readonly onProgress: (progress: ScanProgress) => void = () => {},
-  ) {}
+    private readonly platform: NodeJS.Platform = process.platform,
+  ) {
+    this.rules = platform === 'darwin' ? 'mac' : 'default';
+  }
 
   /** Stops the running scan. Folders not finished keep what was known about them. */
   cancel(): void {
@@ -57,7 +65,14 @@ export class Library {
     try {
       // A root replaced by a link must not redirect the scan somewhere else.
       if ((await realpath(folder.path)) !== folder.path) throw new Error('moved');
-      const files = await scanFolder(folder.path, options);
+      let cloudOnly = 0;
+      const files = await scanFolder(folder.path, {
+        ...options,
+        cloudFiles: folder.cloudFiles === 'download' ? 'download' : 'leave',
+        onCloudOnly: () => (cloudOnly += 1),
+        platform: this.platform,
+      });
+      this.cloudOnly.set(folder.id, cloudOnly);
       this.unavailable.delete(folder.id);
       this.store.syncFolder(folder.id, files);
     } catch (error) {
@@ -84,13 +99,17 @@ export class Library {
     } catch {
       return { status: 'rejected', reason: 'This folder cannot be opened.' };
     }
-    const rejection = folderRejection(path);
+    const rejection = folderRejection(path, this.rules);
     if (rejection) return { status: 'rejected', reason: rejection };
-    // Windows: hidden by attribute rather than by name.
-    if (await isInHiddenFolder(path)) {
+    // Windows and Mac: hidden by attribute or flag rather than by name.
+    const hidden =
+      this.platform === 'win32'
+        ? await isInWindowsHiddenFolder(path)
+        : this.platform === 'darwin' && (await isInMacHiddenFolder(path));
+    if (hidden) {
       return { status: 'rejected', reason: 'Hidden folders cannot be added.' };
     }
-    if (this.store.folders().some((f) => foldersOverlap(f.path, path))) {
+    if (this.store.folders().some((f) => foldersOverlap(f.path, path, this.rules))) {
       return { status: 'rejected', reason: 'This folder overlaps one you already added.' };
     }
     const folder = this.store.addFolder(path);
@@ -104,7 +123,15 @@ export class Library {
   removeFolder(id: string): Snapshot {
     this.store.removeFolder(id);
     this.unavailable.delete(id);
+    this.cloudOnly.delete(id);
     return this.snapshot();
+  }
+
+  /** The user's answer about a folder's cloud-only files. Showing them needs a new scan. */
+  async setCloudFiles(id: string, download: boolean): Promise<Snapshot> {
+    if (!this.store.folders().some((f) => f.id === id)) return this.snapshot();
+    this.store.setCloudFiles(id, download ? 'download' : 'leave');
+    return download ? this.rescan(id) : this.snapshot();
   }
 
   snapshot(): Snapshot {
@@ -114,6 +141,10 @@ export class Library {
       name: basename(f.path) || f.path,
       available: !this.unavailable.has(f.id),
       subfolders: f.subfolders,
+      ...(f.cloudFiles === null &&
+        (this.cloudOnly.get(f.id) ?? 0) > 0 && {
+          cloudOnly: this.cloudOnly.get(f.id),
+        }),
     }));
     const items = this.store
       .items()

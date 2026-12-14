@@ -19,10 +19,14 @@ export interface ItemRecord extends ScannedFile {
   sha256: string | null;
 }
 
+/** What to do with files kept only in the cloud; null until the user is asked. */
+export type CloudFiles = 'download' | 'leave' | null;
+
 export interface FolderRecord {
   id: string;
   path: string;
   subfolders: boolean;
+  cloudFiles: CloudFiles;
 }
 
 export type OperationStatus = 'in_progress' | 'applied' | 'failed' | 'unknown';
@@ -31,7 +35,8 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS folders (
     id TEXT PRIMARY KEY,
     path TEXT NOT NULL UNIQUE,
-    subfolders INTEGER NOT NULL DEFAULT 1
+    subfolders INTEGER NOT NULL DEFAULT 1,
+    cloud_files TEXT
   );
   CREATE TABLE IF NOT EXISTS items (
     id TEXT PRIMARY KEY,
@@ -68,6 +73,7 @@ const SCHEMA = `
 /** Columns added after the first version of the database. */
 const ADDED_COLUMNS = [
   ['folders', 'subfolders', 'INTEGER NOT NULL DEFAULT 1'],
+  ['folders', 'cloud_files', 'TEXT'],
   ['items', 'tree', 'TEXT'],
   ['items', 'partial', 'INTEGER NOT NULL DEFAULT 0'],
 ] as const;
@@ -125,17 +131,24 @@ export class Store {
   }
 
   folders(): FolderRecord[] {
-    return this.all('SELECT id, path, subfolders FROM folders ORDER BY rowid').map((row) => ({
+    const sql = 'SELECT id, path, subfolders, cloud_files FROM folders ORDER BY rowid';
+    return this.all(sql).map((row) => ({
       id: row.id as string,
       path: row.path as string,
       subfolders: row.subfolders === 1,
+      cloudFiles:
+        row.cloud_files === 'download' || row.cloud_files === 'leave' ? row.cloud_files : null,
     }));
   }
 
   addFolder(path: string): FolderRecord {
-    const folder = { id: randomUUID(), path, subfolders: true };
+    const folder: FolderRecord = { id: randomUUID(), path, subfolders: true, cloudFiles: null };
     this.db.prepare('INSERT INTO folders (id, path) VALUES (?, ?)').run(folder.id, path);
     return folder;
+  }
+
+  setCloudFiles(id: string, cloudFiles: Exclude<CloudFiles, null>): void {
+    this.db.prepare('UPDATE folders SET cloud_files = ? WHERE id = ?').run(cloudFiles, id);
   }
 
   setSubfolders(id: string, on: boolean): void {

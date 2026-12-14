@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto';
 import type { BigIntStats } from 'node:fs';
 import { lstat, opendir } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
-import { isHidden, type FileIdentity } from '@sorta/core';
+import { isHidden, isMacPackage, type FileIdentity } from '@sorta/core';
 import { identityOf } from './fs';
+import { hiddenBelow } from './macos/hidden';
 import { hiddenNames } from './windows/hidden';
 import { MAX_PATH } from './windows/recycleBin';
 
@@ -16,13 +17,25 @@ export interface Visitor {
   skip?(path: string): void;
 }
 
-/** Walks a directory without following links or leaving its file system. */
-export async function walk(root: string, visitor: Visitor, signal?: AbortSignal): Promise<void> {
+/**
+ * Walks a directory without following links or leaving its file system. On a
+ * Mac, apps and libraries such as the Photos library are left out like hidden
+ * folders: what is inside belongs to them.
+ */
+export async function walk(
+  root: string,
+  visitor: Visitor,
+  signal?: AbortSignal,
+  platform: NodeJS.Platform = process.platform,
+): Promise<void> {
   const device = (await lstat(root, { bigint: true })).dev;
+  const mac = platform === 'darwin';
+  // A Mac's flags are read for the whole tree at once; Windows asks per directory.
+  const flagged = mac ? await hiddenBelow(root) : null;
   const pending = [root];
   for (let dir = pending.pop(); dir; dir = pending.pop()) {
     try {
-      const hidden = await hiddenNames(dir);
+      const hidden = flagged ? flagged(dir) : await hiddenNames(dir);
       for await (const entry of await opendir(dir)) {
         signal?.throwIfAborted();
         const path = join(dir, entry.name);
@@ -32,7 +45,12 @@ export async function walk(root: string, visitor: Visitor, signal?: AbortSignal)
         }
         // lstat, not the listing, says what this is: a cloud file lists as a link on Windows.
         const stats = await lstat(path, { bigint: true }).catch(() => null);
-        if (!stats || stats.dev !== device || !(stats.isFile() || stats.isDirectory())) {
+        const leftOut =
+          !stats ||
+          stats.dev !== device ||
+          !(stats.isFile() || stats.isDirectory()) ||
+          (mac && stats.isDirectory() && isMacPackage(entry.name));
+        if (leftOut) {
           visitor.skip?.(path);
           continue;
         }
