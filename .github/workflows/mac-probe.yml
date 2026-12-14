@@ -79,6 +79,8 @@ jobs:
 
       - name: Build the app
         run: pnpm build && pnpm --filter @sorta/desktop exec electron-builder --mac dir
+        env:
+          CSC_FOR_PULL_REQUEST: true
 
       - name: Start it and take screenshots
         shell: bash

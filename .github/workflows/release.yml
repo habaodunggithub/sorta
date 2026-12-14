@@ -106,6 +106,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm dist:mac
+        env:
+          # electron-builder skips signing for a pull request; an ad hoc
+          # signature needs no secret, and Apple silicon runs nothing unsigned.
+          CSC_FOR_PULL_REQUEST: true
       - name: Check that both apps are signed ad hoc and start
         shell: bash
         run: |
