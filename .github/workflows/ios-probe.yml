@@ -93,6 +93,14 @@ jobs:
                       os.rename(src, os.path.join("shots", name.replace("/", "-")))
           PY
           fi
+          # Artifacts refuse some characters that Xcode puts in its file names.
+          python3 - <<'PY'
+          import os, re
+          for name in os.listdir("shots"):
+              clean = re.sub(r'[":<>|*?\r\n]', "", name)
+              if clean != name:
+                  os.rename(os.path.join("shots", name), os.path.join("shots", clean))
+          PY
           xcrun simctl spawn "$UDID" log show --last 20m --style compact \
             --predicate 'process == "Sorta"' > shots/log.txt 2>&1 || true
           grep -i "Sorta page\|Sorta .* failed" shots/log.txt | head -100 || true
