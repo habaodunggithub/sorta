@@ -3,7 +3,7 @@ import type { Albums, DeviceApi } from '../api';
 import { Secondary } from '../components/Buttons';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
-import { plural } from '../lib/labels';
+import { phoneWords, plural } from '../lib/labels';
 
 interface Props {
   device: DeviceApi;
@@ -20,6 +20,7 @@ interface Props {
 export function AddFolderDialog({ device, onLibrary, onFolder, onBack, onClose }: Props) {
   /** undefined: not asked; null: being read. */
   const [albums, setAlbums] = useState<Albums | null>();
+  const words = phoneWords(device);
 
   const read = () => {
     setAlbums(null);
@@ -31,7 +32,7 @@ export function AddFolderDialog({ device, onLibrary, onFolder, onBack, onClose }
       <Modal heading="Add a folder" onClose={onClose}>
         <p>Sorta only looks inside folders you add. Nothing is deleted without confirmation.</p>
         <button className="sourcebtn" onClick={() => onLibrary(null)}>
-          <Icon name="photo" /> All photos, videos &amp; audio
+          <Icon name="photo" /> {words.library}
         </button>
         <button className="sourcebtn" onClick={read}>
           <Icon name="similar" /> Choose an album
@@ -50,7 +51,7 @@ export function AddFolderDialog({ device, onLibrary, onFolder, onBack, onClose }
       {albums && 'problem' in albums && <p role="status">{albums.problem}</p>}
       {albums && 'albums' in albums && (
         <>
-          {albums.albums.length === 0 && <p>No folders with photos, videos or audio yet.</p>}
+          {albums.albums.length === 0 && <p>{words.noAlbums}</p>}
           {albums.albums.map((album) => (
             <button key={album.id} className="sourcebtn" onClick={() => onLibrary(album.id)}>
               <Icon name="photo" />

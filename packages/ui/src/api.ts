@@ -93,6 +93,8 @@ export type Albums =
 
 /** What a phone does differently. Absent on the desktop. */
 export interface DeviceApi {
+  /** Absent: Android. */
+  system?: 'android' | 'ios';
   /** Asks for photo access, then lists the folders of the media library. */
   albums(): Promise<Albums>;
   /** Adds one folder of the library, or all photos, videos and audio for null. */
