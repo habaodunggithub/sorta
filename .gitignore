@@ -36,3 +36,9 @@ apps/mobile/android/local.properties
 /eslint.config.mjs
 /commitlint.config.mjs
 /vitest.config.ts
+
+# iOS: the Xcode project and Info.plist are made by XcodeGen from apps/mobile/ios/project.yml.
+apps/mobile/ios/*.xcodeproj/
+apps/mobile/ios/Sorta/Info.plist
+apps/mobile/ios/build/
+apps/mobile/ios/*.xcresult
