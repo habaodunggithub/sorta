@@ -143,6 +143,9 @@ final class Bridge: NSObject, WKScriptMessageHandler {
         case "reveal": return false
         case "clearCache":
             Pictures.clear()
+            let videos = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("videos", isDirectory: true)
+            try? FileManager.default.removeItem(at: videos)
             content.clearCopies()
             return NSNull()
         default: throw UnknownRequest()

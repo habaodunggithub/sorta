@@ -46,6 +46,8 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
     private let queue = DispatchQueue(label: "app.sorta.content", qos: .userInitiated, attributes: .concurrent)
     /** Tasks WebKit stopped; answering one of them would raise an exception. Main thread only. */
     private var stopped = Set<ObjectIdentifier>()
+    /** One video is copied out of the library at a time. */
+    private let videoLock = NSLock()
 
     init(registry: Registry) {
         self.registry = registry
@@ -130,7 +132,10 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
     }
 
     private func file(_ task: WKURLSchemeTask, id: String, range: String?) {
-        guard let entry = unchanged(id) else { return fail(task) }
+        guard let entry = unchanged(id) else {
+            NSLog("Sorta file %@: unknown or changed", id)
+            return fail(task)
+        }
         let ext = entry.name.fileExtension
         if ext == "heic" || ext == "heif" { return picture(task, entry: entry, side: FULL_SIDE) }
         switch entry.location {
@@ -139,8 +144,7 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
         case .asset:
             guard let asset = entry.asset else { return fail(task) }
             if asset.mediaType == .video {
-                // The video's own file, which Photos hands out for reading.
-                guard let url = videoFile(of: asset) else { return fail(task) }
+                guard let url = videoFile(of: entry, asset: asset) else { return fail(task) }
                 stream(task, url: url, type: TYPES[url.pathExtension.lowercased()] ?? "video/mp4", range: range)
             } else {
                 picture(task, entry: entry, side: FULL_SIDE)
@@ -148,26 +152,60 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
         }
     }
 
-    private func videoFile(of asset: PHAsset) -> URL? {
-        let options = PHVideoRequestOptions()
+    /**
+     * The video, copied out of the library: the file Photos keeps cannot always
+     * be read by another app. Only the last few copies are kept.
+     */
+    private func videoFile(of entry: Entry, asset: PHAsset) -> URL? {
+        guard let resource = Content.primary(asset) else { return nil }
+        let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("videos", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let ext = (resource.originalFilename as NSString).pathExtension.lowercased()
+        let key = "\(entry.id)|\(entry.identity.mtimeNs)".data(using: .utf8)!.base64EncodedString()
+            .replacingOccurrences(of: "/", with: "_")
+        let copy = folder.appendingPathComponent("\(key).\(ext.isEmpty ? "mov" : ext)")
+        videoLock.lock()
+        defer { videoLock.unlock() }
+        if FileManager.default.fileExists(atPath: copy.path) {
+            try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: copy.path)
+            return copy
+        }
+        let options = PHAssetResourceRequestOptions()
         options.isNetworkAccessAllowed = true
-        options.version = .current
-        options.deliveryMode = .highQualityFormat
         let done = DispatchSemaphore(value: 0)
-        var found: URL?
-        PHImageManager.default().requestAVAsset(forVideo: asset, options: options) { video, _, _ in
-            found = (video as? AVURLAsset)?.url
+        var failure: Error?
+        PHAssetResourceManager.default().writeData(for: resource, toFile: copy, options: options) { error in
+            failure = error
             done.signal()
         }
         done.wait()
-        return found
+        if let failure {
+            NSLog("Sorta video copy failed: %@", String(describing: failure))
+            try? FileManager.default.removeItem(at: copy)
+            return nil
+        }
+        // Keep the three most recently played.
+        let keys: [URLResourceKey] = [.contentModificationDateKey]
+        let copies = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys)) ?? []
+        let old = copies.sorted {
+            let a = (try? $0.resourceValues(forKeys: Set(keys)).contentModificationDate) ?? .distantPast
+            let b = (try? $1.resourceValues(forKeys: Set(keys)).contentModificationDate) ?? .distantPast
+            return a > b
+        }.dropFirst(3)
+        old.forEach { try? FileManager.default.removeItem(at: $0) }
+        return copy
     }
 
     /** A file, or the part of it asked for, handed over a chunk at a time. */
     private func stream(_ task: WKURLSchemeTask, url: URL, type: String, range: String?) {
         guard let handle = try? FileHandle(forReadingFrom: url),
               let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize.map(Int64.init) ?? 0
-        else { return fail(task) }
+        else {
+            NSLog("Sorta file %@ cannot be read", url.path)
+            return fail(task)
+        }
+        NSLog("Sorta file %@ (%lld bytes), range %@", url.lastPathComponent, size, range ?? "none")
         var start: Int64 = 0
         var end: Int64 = max(size - 1, 0)
         var status = 200

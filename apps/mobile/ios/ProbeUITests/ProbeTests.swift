@@ -110,13 +110,13 @@ final class ProbeTests: XCTestCase {
             sleep(1)
             shot("confirm")
             tap("Move to Trash")
-            sleep(3)
-            shot("system-dialog")
             // iOS asks itself before anything goes to Recently Deleted.
-            for alerts in [app.alerts, springboard.alerts] where alerts.buttons["Delete"].exists {
-                alerts.buttons["Delete"].tap()
-                break
-            }
+            let delete = springboard.alerts.buttons["Delete"]
+            let inApp = app.alerts.buttons["Delete"]
+            let deadline = Date().addingTimeInterval(15)
+            while !delete.exists && !inApp.exists && Date() < deadline { sleep(1) }
+            shot("system-dialog")
+            (delete.exists ? delete : inApp).tap()
             sleep(4)
             shot("results")
             tap("Done", timeout: 5)
