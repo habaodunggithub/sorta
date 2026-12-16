@@ -30,10 +30,22 @@ final class ProbeTests: XCTestCase {
         add(attachment)
     }
 
+    /** A button by its text, or any element by its exact label (the web view calls some buttons "Other"). */
+    private func element(_ label: String) -> XCUIElement {
+        let button = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
+        if button.exists { return button }
+        return app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
     @discardableResult
     private func tap(_ label: String, timeout: TimeInterval = 20) -> Bool {
-        let button = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
-        guard button.waitForExistence(timeout: timeout) else {
+        let deadline = Date().addingTimeInterval(timeout)
+        var button = element(label)
+        while !button.exists && Date() < deadline {
+            sleep(1)
+            button = element(label)
+        }
+        guard button.exists else {
             XCTFail("No button \"\(label)\"")
             shot("missing-\(label)")
             return false
@@ -44,7 +56,8 @@ final class ProbeTests: XCTestCase {
 
     func testTour() {
         app.launch()
-        sleep(5)
+        _ = element("Choose folder").waitForExistence(timeout: 30)
+        sleep(2)
         shot("welcome")
 
         tap("Choose folder")
@@ -62,6 +75,18 @@ final class ProbeTests: XCTestCase {
         web.swipeRight()
         sleep(2)
         shot("after-keep")
+
+        // Keep going until the video is on top, then play it.
+        for _ in 0 ..< 15 where !app.staticTexts.matching(NSPredicate(format: "label CONTAINS '.mp4'")).firstMatch.exists {
+            web.swipeRight()
+            sleep(1)
+        }
+        shot("video-card")
+        if tap("Play video", timeout: 5) {
+            sleep(4)
+            shot("video-playing")
+            tap("Pause video", timeout: 5)
+        }
 
         if tap("Menu") {
             sleep(1)
