@@ -1,0 +1,137 @@
+name: iOS probe
+
+# Temporary, while the iOS app is built without an iPhone at hand: walks through
+# it in the Simulator on a real Mac, keeps a screenshot of each step and the
+# app's log, and builds an unsigned .ipa to sideload. Remove before feat/ios is
+# merged.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @sorta/mobile build
+      - run: brew install xcodegen
+      - run: xcodegen --spec probe.yml
+        working-directory: apps/mobile/ios
+
+      - name: Start an iPhone simulator
+        shell: bash
+        run: |
+          xcodebuild -version
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime in sorted(devices, reverse=True):
+              if "iOS" not in runtime:
+                  continue
+              for device in devices[runtime]:
+                  if device["name"].startswith("iPhone"):
+                      print(device["udid"]); sys.exit()
+          ')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+
+      - name: Put sample photos and a video in its library
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/media"
+          for f in .github/readme/*.webp; do
+            sips -s format jpeg "$f" --out "$RUNNER_TEMP/media/$(basename "${f%.webp}").jpg" >/dev/null
+          done
+          # Two copies of one photo, for Similar.
+          cp "$RUNNER_TEMP/media/swipe.jpg" "$RUNNER_TEMP/media/swipe-copy.jpg" 2>/dev/null || true
+          cp .github/readme/sorta-promo.mp4 "$RUNNER_TEMP/media/"
+          ls -l "$RUNNER_TEMP/media"
+          xcrun simctl addmedia "$UDID" "$RUNNER_TEMP"/media/*
+
+      - name: Build
+        working-directory: apps/mobile/ios
+        run: |
+          xcodebuild build-for-testing -quiet -project Sorta.xcodeproj -scheme SortaProbe \
+            -destination "id=$UDID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+
+      - name: Walk through the app
+        working-directory: apps/mobile/ios
+        shell: bash
+        run: |
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/Sorta.app
+          xcrun simctl privacy "$UDID" grant photos app.sorta.mobile || true
+          xcodebuild test-without-building -project Sorta.xcodeproj -scheme SortaProbe \
+            -destination "id=$UDID" -derivedDataPath build -resultBundlePath probe.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Collect screenshots and the log
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p shots
+          xcrun xcresulttool export attachments --path apps/mobile/ios/probe.xcresult \
+            --output-path shots >/dev/null 2>&1 || echo "no attachments"
+          # Name the screenshots after their step.
+          if [ -f shots/manifest.json ]; then
+            python3 - <<'PY'
+          import json, os
+          for test in json.load(open("shots/manifest.json")):
+              for a in test.get("attachments", []):
+                  src = os.path.join("shots", a["exportedFileName"])
+                  name = a.get("suggestedHumanReadableName", a["exportedFileName"])
+                  if os.path.exists(src):
+                      os.rename(src, os.path.join("shots", name.replace("/", "-")))
+          PY
+          fi
+          xcrun simctl spawn "$UDID" log show --last 20m --style compact \
+            --predicate 'process == "Sorta"' > shots/log.txt 2>&1 || true
+          grep -i "Sorta page\|Sorta .* failed" shots/log.txt | head -100 || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-simulator
+          path: shots
+
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @sorta/mobile build
+      - run: brew install xcodegen
+      - run: xcodegen
+        working-directory: apps/mobile/ios
+      - name: Build an unsigned .ipa
+        working-directory: apps/mobile/ios
+        shell: bash
+        run: |
+          version=$(node -p "require('../package.json').version")
+          IFS=. read -r major minor patch <<< "$version"
+          xcodebuild build -quiet -project Sorta.xcodeproj -scheme Sorta -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$((major * 10000 + minor * 100 + patch))"
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Sorta.app Payload/
+          zip -qry "Sorta-$version-ios-unsigned.ipa" Payload
+          ls -l *.ipa
+          /usr/libexec/PlistBuddy -c 'Print' Payload/Sorta.app/Info.plist | head -40
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios-ipa
+          path: apps/mobile/ios/*.ipa
