@@ -69,25 +69,23 @@ final class ProbeTests: XCTestCase {
         shot("swipe")
 
         let web = app.webViews.firstMatch
+        // Play the video when it is on top (the newest file comes first).
+        let video = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] '.mp4' OR label CONTAINS[c] '.mov'")).firstMatch
+        if video.exists {
+            shot("video-card")
+            if tap("Play video", timeout: 5) {
+                sleep(4)
+                shot("video-playing")
+                tap("Pause video", timeout: 5)
+                sleep(1)
+            }
+        }
         web.swipeLeft()
         sleep(2)
         shot("after-remove")
         web.swipeRight()
         sleep(2)
         shot("after-keep")
-
-        // Keep going until the video is on top, then play it.
-        let video = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] '.mp4' OR label CONTAINS[c] '.mov'")).firstMatch
-        for _ in 0 ..< 16 where !video.exists {
-            web.swipeRight()
-            sleep(1)
-        }
-        shot("video-card")
-        if tap("Play video", timeout: 5) {
-            sleep(4)
-            shot("video-playing")
-            tap("Pause video", timeout: 5)
-        }
 
         // Keep the rest, to the end of the session.
         let review = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Review decisions'")).firstMatch
