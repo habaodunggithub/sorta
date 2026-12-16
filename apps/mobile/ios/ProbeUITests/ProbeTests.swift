@@ -77,7 +77,8 @@ final class ProbeTests: XCTestCase {
         shot("after-keep")
 
         // Keep going until the video is on top, then play it.
-        for _ in 0 ..< 15 where !app.staticTexts.matching(NSPredicate(format: "label CONTAINS '.mp4'")).firstMatch.exists {
+        let video = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] '.mp4' OR label CONTAINS[c] '.mov'")).firstMatch
+        for _ in 0 ..< 16 where !video.exists {
             web.swipeRight()
             sleep(1)
         }
@@ -88,16 +89,15 @@ final class ProbeTests: XCTestCase {
             tap("Pause video", timeout: 5)
         }
 
-        if tap("Menu") {
+        // Keep the rest, to the end of the session.
+        let review = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Review decisions'")).firstMatch
+        for _ in 0 ..< 16 where !review.exists {
+            web.swipeRight()
             sleep(1)
-            shot("menu")
-            tap("Similar")
-            sleep(6)
-            shot("similar")
         }
-        if tap("Menu") {
-            sleep(1)
-            tap("Review")
+        shot("session-end")
+
+        if tap("Review decisions") {
             sleep(2)
             shot("review")
         }
@@ -115,6 +115,16 @@ final class ProbeTests: XCTestCase {
             }
             sleep(4)
             shot("results")
+            tap("Done", timeout: 5)
+            sleep(1)
+        }
+
+        if tap("Menu") {
+            sleep(1)
+            shot("menu")
+            app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Similar'")).firstMatch.tap()
+            sleep(6)
+            shot("similar")
         }
     }
 }
