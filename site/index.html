@@ -558,21 +558,72 @@
             <span id="release-line">Latest release on GitHub.</span>
           </p>
         </header>
+        <div class="dl-tabs glass" role="tablist" aria-label="Your system" hidden>
+          <button
+            class="dl-tab"
+            type="button"
+            role="tab"
+            id="tab-windows"
+            aria-controls="dl-windows"
+            data-platform="windows"
+          >
+            <svg class="i" aria-hidden="true"><use href="#i-windows" /></svg>Windows
+          </button>
+          <button
+            class="dl-tab"
+            type="button"
+            role="tab"
+            id="tab-mac"
+            aria-controls="dl-mac"
+            data-platform="mac"
+          >
+            <svg class="i" aria-hidden="true"><use href="#i-apple" /></svg>macOS
+          </button>
+          <button
+            class="dl-tab"
+            type="button"
+            role="tab"
+            id="tab-linux"
+            aria-controls="dl-linux"
+            data-platform="linux"
+          >
+            <svg class="i" aria-hidden="true"><use href="#i-linux" /></svg>Linux
+          </button>
+          <button
+            class="dl-tab"
+            type="button"
+            role="tab"
+            id="tab-android"
+            aria-controls="dl-android"
+            data-platform="android"
+          >
+            <svg class="i" aria-hidden="true"><use href="#i-android" /></svg>Android
+          </button>
+        </div>
         <div class="downloads">
-          <article class="dl glass" data-platform="windows">
-            <svg class="i dl-logo" aria-hidden="true"><use href="#i-windows" /></svg>
-            <h3>Windows</h3>
-            <p class="req">Windows 10 or 11, 64-bit</p>
-            <a
-              class="btn btn-keep dl-btn"
-              data-asset="-x64.exe"
-              href="https://github.com/habaodunggithub/sorta/releases/latest"
-            >
-              <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download installer
-            </a>
-            <p class="file" data-file>Sorta-Setup-&lt;version&gt;-x64.exe</p>
-            <details>
-              <summary>How to install</summary>
+          <article
+            class="dl glass"
+            id="dl-windows"
+            data-platform="windows"
+            aria-labelledby="tab-windows"
+          >
+            <div class="dl-main">
+              <div class="dl-title">
+                <svg class="i dl-logo" aria-hidden="true"><use href="#i-windows" /></svg>
+                <h3>Windows</h3>
+              </div>
+              <p class="req">Windows 10 or 11, 64-bit</p>
+              <a
+                class="btn btn-keep dl-btn"
+                data-asset="-x64.exe"
+                href="https://github.com/habaodunggithub/sorta/releases/latest"
+              >
+                <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download installer
+              </a>
+              <p class="file" data-file>Sorta-Setup-&lt;version&gt;-x64.exe</p>
+            </div>
+            <div class="dl-steps">
+              <h4>How to install</h4>
               <ol>
                 <li>Run the installer.</li>
                 <li>
@@ -588,37 +639,41 @@
                 To update, run the newer installer. To uninstall:
                 <b>Settings → Apps → Installed apps → Sorta</b>.
               </p>
-            </details>
+            </div>
           </article>
-          <article class="dl glass" data-platform="mac">
-            <svg class="i dl-logo" aria-hidden="true"><use href="#i-apple" /></svg>
-            <h3>macOS</h3>
-            <p class="req">macOS 12 or newer</p>
-            <a
-              class="btn btn-keep dl-btn"
-              data-asset="-mac-arm64.dmg"
-              href="https://github.com/habaodunggithub/sorta/releases/latest"
-            >
-              <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download for Apple
-              silicon
-            </a>
-            <p class="file">
-              <span class="file-for">M1 or newer</span>
-              <span data-file>Sorta-&lt;version&gt;-mac-arm64.dmg</span>
-            </p>
-            <a
-              class="btn btn-glass dl-btn dl-btn-alt"
-              data-asset="-mac-x64.dmg"
-              href="https://github.com/habaodunggithub/sorta/releases/latest"
-            >
-              <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download for Intel
-            </a>
-            <p class="file">
-              <span class="file-for">Intel</span>
-              <span data-file>Sorta-&lt;version&gt;-mac-x64.dmg</span>
-            </p>
-            <details>
-              <summary>How to install</summary>
+          <article class="dl glass" id="dl-mac" data-platform="mac" aria-labelledby="tab-mac">
+            <div class="dl-main">
+              <div class="dl-title">
+                <svg class="i dl-logo" aria-hidden="true"><use href="#i-apple" /></svg>
+                <h3>macOS</h3>
+              </div>
+              <p class="req">macOS 12 or newer</p>
+              <a
+                class="btn btn-keep dl-btn"
+                data-asset="-mac-arm64.dmg"
+                href="https://github.com/habaodunggithub/sorta/releases/latest"
+              >
+                <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download for Apple
+                silicon
+              </a>
+              <p class="file">
+                <span class="file-for">M1 or newer</span>
+                <span data-file>Sorta-&lt;version&gt;-mac-arm64.dmg</span>
+              </p>
+              <a
+                class="btn btn-glass dl-btn dl-btn-alt"
+                data-asset="-mac-x64.dmg"
+                href="https://github.com/habaodunggithub/sorta/releases/latest"
+              >
+                <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download for Intel
+              </a>
+              <p class="file">
+                <span class="file-for">Intel</span>
+                <span data-file>Sorta-&lt;version&gt;-mac-x64.dmg</span>
+              </p>
+            </div>
+            <div class="dl-steps">
+              <h4>How to install</h4>
               <p>
                 Not sure which Mac you have? Apple menu → <b>About This Mac</b> shows
                 <b>Chip</b> (Apple silicon) or <b>Processor</b> (Intel).
@@ -637,36 +692,40 @@
                 To update, drag the newer Sorta into Applications. To uninstall, move it to the
                 Trash.
               </p>
-            </details>
+            </div>
           </article>
-          <article class="dl glass" data-platform="linux">
-            <svg class="i dl-logo" aria-hidden="true"><use href="#i-linux" /></svg>
-            <h3>Linux</h3>
-            <p class="req">Any 64-bit (x86_64) distribution</p>
-            <a
-              class="btn btn-keep dl-btn"
-              data-asset="-amd64.deb"
-              href="https://github.com/habaodunggithub/sorta/releases/latest"
-            >
-              <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download .deb
-            </a>
-            <p class="file">
-              <span class="file-for">Ubuntu, Debian, Mint</span>
-              <span data-file>Sorta-&lt;version&gt;-amd64.deb</span>
-            </p>
-            <a
-              class="btn btn-glass dl-btn dl-btn-alt"
-              data-asset="-x86_64.AppImage"
-              href="https://github.com/habaodunggithub/sorta/releases/latest"
-            >
-              <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download AppImage
-            </a>
-            <p class="file">
-              <span class="file-for">Other distributions</span>
-              <span data-file>Sorta-&lt;version&gt;-x86_64.AppImage</span>
-            </p>
-            <details>
-              <summary>How to install</summary>
+          <article class="dl glass" id="dl-linux" data-platform="linux" aria-labelledby="tab-linux">
+            <div class="dl-main">
+              <div class="dl-title">
+                <svg class="i dl-logo" aria-hidden="true"><use href="#i-linux" /></svg>
+                <h3>Linux</h3>
+              </div>
+              <p class="req">Any 64-bit (x86_64) distribution</p>
+              <a
+                class="btn btn-keep dl-btn"
+                data-asset="-amd64.deb"
+                href="https://github.com/habaodunggithub/sorta/releases/latest"
+              >
+                <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download .deb
+              </a>
+              <p class="file">
+                <span class="file-for">Ubuntu, Debian, Mint</span>
+                <span data-file>Sorta-&lt;version&gt;-amd64.deb</span>
+              </p>
+              <a
+                class="btn btn-glass dl-btn dl-btn-alt"
+                data-asset="-x86_64.AppImage"
+                href="https://github.com/habaodunggithub/sorta/releases/latest"
+              >
+                <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download AppImage
+              </a>
+              <p class="file">
+                <span class="file-for">Other distributions</span>
+                <span data-file>Sorta-&lt;version&gt;-x86_64.AppImage</span>
+              </p>
+            </div>
+            <div class="dl-steps">
+              <h4>How to install</h4>
               <p>On Ubuntu, Debian or Linux Mint, install the .deb with:</p>
               <pre><code>sudo apt install ./Sorta-*-amd64.deb</code></pre>
               <p>
@@ -681,22 +740,31 @@
                 <code>sudo apt install libfuse2</code> (<code>libfuse2t64</code> on Ubuntu 24.04).
                 To update it, download the new AppImage and delete the old one.
               </p>
-            </details>
+            </div>
           </article>
-          <article class="dl glass" data-platform="android">
-            <svg class="i dl-logo" aria-hidden="true"><use href="#i-android" /></svg>
-            <h3>Android</h3>
-            <p class="req">Android 11 or newer</p>
-            <a
-              class="btn btn-keep dl-btn"
-              data-asset="-android.apk"
-              href="https://github.com/habaodunggithub/sorta/releases/latest"
-            >
-              <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download APK
-            </a>
-            <p class="file" data-file>Sorta-&lt;version&gt;-android.apk</p>
-            <details>
-              <summary>How to install</summary>
+          <article
+            class="dl glass"
+            id="dl-android"
+            data-platform="android"
+            aria-labelledby="tab-android"
+          >
+            <div class="dl-main">
+              <div class="dl-title">
+                <svg class="i dl-logo" aria-hidden="true"><use href="#i-android" /></svg>
+                <h3>Android</h3>
+              </div>
+              <p class="req">Android 11 or newer</p>
+              <a
+                class="btn btn-keep dl-btn"
+                data-asset="-android.apk"
+                href="https://github.com/habaodunggithub/sorta/releases/latest"
+              >
+                <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download APK
+              </a>
+              <p class="file" data-file>Sorta-&lt;version&gt;-android.apk</p>
+            </div>
+            <div class="dl-steps">
+              <h4>How to install</h4>
               <ol>
                 <li>Open the APK on your phone.</li>
                 <li>
@@ -708,7 +776,7 @@
                 </li>
               </ol>
               <p>To update, install the newer APK the same way. Your decisions are kept.</p>
-            </details>
+            </div>
           </article>
         </div>
         <p class="aside">

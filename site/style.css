@@ -886,46 +886,86 @@ details[open] > summary::after {
 
 /* ---------- Downloads ---------- */
 
+/* One system at a time: tabs over a single panel. Without the script the tabs
+   stay hidden and every panel is shown, one under another. */
+.dl-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 16px;
+  padding: 6px;
+  border-radius: 999px;
+}
+
+.dl-tabs[hidden] {
+  display: none;
+}
+
+.dl-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.dl-tab .i {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.dl-tab:hover {
+  color: var(--ink);
+  background: var(--btn-glass);
+}
+
+.dl-tab[aria-selected='true'] {
+  border-color: var(--rim);
+  background: var(--btn-keep);
+  color: var(--btn-keep-ink);
+  box-shadow: var(--glass-edge), var(--glass-shadow);
+}
+
 .downloads {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  /* Opening one card's install steps must not stretch the others. */
-  align-items: start;
   gap: 16px;
 }
 
 .dl {
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  border-radius: var(--radius-lg);
+}
+
+.dl[hidden] {
+  display: none;
+}
+
+.dl-main {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding: 28px 26px 22px;
-  border-radius: var(--radius-lg);
-  transition:
-    transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 0.25s ease;
+  padding: 32px 30px 30px;
 }
 
-.dl.is-yours {
-  border-color: var(--keep);
-  box-shadow:
-    var(--glass-edge),
-    0 0 0 2px color-mix(in srgb, var(--keep) 45%, transparent),
-    var(--glass-shadow);
-}
-
-.dl .yours {
-  position: absolute;
-  top: 24px;
-  right: 22px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--btn-keep);
-  color: var(--btn-keep-ink);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.dl-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .dl-logo {
@@ -936,29 +976,39 @@ details[open] > summary::after {
 }
 
 .dl h3 {
-  margin-top: 16px;
-  font-size: 1.4rem;
+  font-size: 1.5rem;
   font-weight: 750;
 }
 
+.dl .yours {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--btn-keep);
+  color: var(--btn-keep-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .req {
-  margin-top: 4px;
+  margin-top: 6px;
   color: var(--muted);
 }
 
 .dl-btn {
   width: 100%;
-  margin-top: 22px;
+  margin-top: 24px;
+}
+
+.dl-btn-alt {
+  margin-top: 16px;
 }
 
 .file-for {
   display: block;
   color: var(--ink);
   font-weight: 600;
-}
-
-.dl-btn-alt {
-  margin-top: 14px;
 }
 
 .file {
@@ -970,37 +1020,63 @@ details[open] > summary::after {
   overflow-wrap: anywhere;
 }
 
-.dl details {
-  width: 100%;
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--rim);
+.dl-steps {
+  padding: 32px 30px 30px;
+  border-left: 1px solid var(--rim);
   color: var(--muted);
-  font-size: 0.94rem;
+  font-size: 0.95rem;
 }
 
-.dl details > summary {
-  display: flex;
-  align-items: center;
-  min-height: 32px;
+.dl-steps h4 {
+  color: var(--keep);
+  font-size: 0.8rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.dl-steps > * + * {
+  margin-top: 12px;
+}
+
+.dl-steps ol {
+  counter-reset: step;
+  padding: 0;
+  list-style: none;
+}
+
+.dl-steps li {
+  position: relative;
+  padding-left: 40px;
+  counter-increment: step;
+}
+
+.dl-steps li::before {
+  content: counter(step);
+  position: absolute;
+  top: -1px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--rim);
+  border-radius: 50%;
+  background: var(--btn-glass);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.dl-steps li + li {
+  margin-top: 10px;
+}
+
+.dl-steps b {
   color: var(--ink);
 }
 
-.dl details ol {
-  margin: 10px 0;
-  padding-left: 20px;
-}
-
-.dl details li + li {
-  margin-top: 6px;
-}
-
-.dl details p {
-  margin-top: 8px;
-}
-
 .dl pre {
-  margin: 10px 0;
   padding: 12px 14px;
   border-radius: 12px;
   background: var(--code);
@@ -1252,14 +1328,13 @@ details[open] > summary::after {
     padding: 32px 24px;
   }
 
-  .downloads {
+  .dl {
     grid-template-columns: minmax(0, 1fr);
-    max-width: 460px;
-    margin: 0 auto;
   }
 
-  .dl.is-yours {
-    order: -1;
+  .dl-steps {
+    border-top: 1px solid var(--rim);
+    border-left: 0;
   }
 
   .safety,
@@ -1312,6 +1387,27 @@ details[open] > summary::after {
 
   .safety li {
     padding: 20px;
+  }
+
+  /* Four tabs fit a narrow phone by their names alone. */
+  .dl-tabs {
+    gap: 2px;
+    padding: 4px;
+  }
+
+  .dl-tab {
+    min-height: 42px;
+    padding: 0 6px;
+    font-size: 0.9rem;
+  }
+
+  .dl-tab .i {
+    display: none;
+  }
+
+  .dl-main,
+  .dl-steps {
+    padding: 24px 20px;
   }
 
   .phones {
