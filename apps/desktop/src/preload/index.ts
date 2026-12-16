@@ -23,6 +23,7 @@ const api: SortaApi = {
   },
   removeFolder: (id) => invoke('remove-folder', id),
   setSubfolders: (id, on) => invoke('set-subfolders', id, on),
+  setCloudFiles: (id, download) => invoke('set-cloud-files', id, download),
   commit: (batch) => invoke('commit', batch),
   undo: () => invoke('undo'),
   resetSession: () => invoke('reset-session'),

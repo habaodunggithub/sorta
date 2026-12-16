@@ -38,6 +38,30 @@ deb:
     - libasound2t64 | libasound2
     - libgbm1
     - libglib2.0-bin
+mac:
+  # Intel and Apple silicon, one file each.
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+  category: public.app-category.utilities
+  icon: build/icon.png
+  # Not signed with an Apple certificate, so not notarized: the first start needs
+  # "Open Anyway" in Privacy & Security. Apple silicon runs nothing unsigned, so
+  # the app is signed ad hoc; that needs the hardened runtime off.
+  identity: '-'
+  hardenedRuntime: false
+  notarize: false
+  artifactName: Sorta-${version}-mac-${arch}.${ext}
+  # Shown when macOS first asks whether Sorta may read one of these places.
+  extendInfo:
+    NSDesktopFolderUsageDescription: Sorta shows the files of the folders you add, and moves to the Trash only those you confirm.
+    NSDocumentsFolderUsageDescription: Sorta shows the files of the folders you add, and moves to the Trash only those you confirm.
+    NSDownloadsFolderUsageDescription: Sorta shows the files of the folders you add, and moves to the Trash only those you confirm.
+    NSRemovableVolumesUsageDescription: Sorta shows the files of the folders you add, and moves to the Trash only those you confirm.
+    NSNetworkVolumesUsageDescription: Sorta shows the files of the folders you add, and moves to the Trash only those you confirm.
+dmg:
+  # No update blockmap: Sorta does not update itself.
+  writeUpdateInfo: false
 win:
   target: [nsis]
   executableName: Sorta

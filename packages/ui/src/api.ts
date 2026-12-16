@@ -9,6 +9,11 @@ export interface Folder {
   subfolders: boolean;
   /** The source is not a folder, so there are no subfolders to switch off. */
   fixedSubfolders?: boolean;
+  /**
+   * Files kept only in the cloud (a Mac's iCloud Drive), left out until the user
+   * says whether to show them. Absent once answered.
+   */
+  cloudOnly?: number;
 }
 
 export interface Snapshot {
@@ -118,6 +123,8 @@ export interface SortaApi {
   /** Stops looking at a folder. Touches no file. */
   removeFolder(folderId: string): Promise<Snapshot>;
   setSubfolders(folderId: string, on: boolean): Promise<void>;
+  /** Shows a folder's cloud-only files, which downloads them as they are opened, or leaves them out. */
+  setCloudFiles?(folderId: string, download: boolean): Promise<Snapshot>;
   commit(batch: Batch): Promise<void>;
   undo(): Promise<void>;
   /** Forgets decisions, keeping the folders. Touches no file. */

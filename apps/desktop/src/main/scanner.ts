@@ -9,7 +9,20 @@ import { tooLong, treeDigest, treeLine, walk } from './walk';
 export interface ScanOptions {
   signal?: AbortSignal;
   onFile?: () => void;
+  /** Files kept only in the cloud: listed, or left out until the user says. */
+  cloudFiles?: 'download' | 'leave';
+  /** Called for each cloud-only file left out. */
+  onCloudOnly?: () => void;
+  platform?: NodeJS.Platform;
 }
+
+/**
+ * A file that iCloud Drive or another cloud service keeps only online. The Mac
+ * lists it at its full size with no data on the disk; reading it downloads it.
+ * Checking needs only lstat, which never downloads anything.
+ */
+export const isCloudOnly = (stats: BigIntStats, platform: NodeJS.Platform = process.platform) =>
+  platform === 'darwin' && stats.isFile() && stats.size > 0n && stats.blocks === 0n;
 
 /** How many files a scan will visit, for its progress bar. */
 export async function countFiles(root: string, signal?: AbortSignal): Promise<number> {
@@ -73,10 +86,24 @@ export async function scanFolder(root: string, options: ScanOptions = {}): Promi
     }
   };
 
+  const platform = options.platform ?? process.platform;
+  const skip = (path: string) => {
+    const relativePath = relativeTo(path);
+    const folder = folders.get(relativePath);
+    if (folder) folder.complete = false;
+    spoilAbove(relativePath);
+  };
+
   await walk(
     root,
     {
       visit: (path, name, stats) => {
+        // Left out like a hidden file: nothing reads it, and its folders are not moved whole.
+        if (options.cloudFiles !== 'download' && isCloudOnly(stats, platform)) {
+          options.onCloudOnly?.();
+          skip(path);
+          return;
+        }
         const relativePath = relativeTo(path);
         const directory = stats.isDirectory();
         entries.push({
@@ -101,14 +128,10 @@ export async function scanFolder(root: string, options: ScanOptions = {}): Promi
         });
         options.onFile?.();
       },
-      skip: (path) => {
-        const relativePath = relativeTo(path);
-        const folder = folders.get(relativePath);
-        if (folder) folder.complete = false;
-        spoilAbove(relativePath);
-      },
+      skip,
     },
     options.signal,
+    platform,
   );
 
   // What lies below one folder is a contiguous run of paths once they are sorted.

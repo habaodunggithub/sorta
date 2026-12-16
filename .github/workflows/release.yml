@@ -1,7 +1,8 @@
 name: Release
 
 # Pushing a tag such as v0.2.0 builds Sorta for Windows, Linux (AppImage and
-# .deb) and Android and publishes the four files as a GitHub release. A pull
+# .deb), macOS (Intel and Apple silicon) and Android and publishes the six files
+# as a GitHub release. A pull
 # request that touches the packaging builds the same files without publishing
 # them.
 on:
@@ -11,6 +12,7 @@ on:
     paths:
       - .github/workflows/release.yml
       - apps/desktop/electron-builder.yml
+      - apps/desktop/src/main/macos/**
       - apps/mobile/android/**
       - packages/ui/licenses.mjs
 
@@ -92,6 +94,46 @@ jobs:
           path: apps/desktop/release/Sorta-Setup-${{ needs.version.outputs.version }}-x64.exe
           if-no-files-found: error
 
+  mac:
+    needs: version
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm dist:mac
+        env:
+          # electron-builder skips signing for a pull request; an ad hoc
+          # signature needs no secret, and Apple silicon runs nothing unsigned.
+          CSC_FOR_PULL_REQUEST: true
+      - name: Check that both apps are signed ad hoc and start
+        shell: bash
+        run: |
+          cd apps/desktop/release
+          for app in mac/Sorta.app mac-arm64/Sorta.app; do
+            codesign --verify --deep --strict "$app"
+            codesign -dv "$app" 2>&1 | grep -q 'Signature=adhoc'
+          done
+          # The runner's own architecture: the app must get as far as its window.
+          app=mac-arm64/Sorta.app
+          [ "$(uname -m)" = x86_64 ] && app=mac/Sorta.app
+          "$app/Contents/MacOS/Sorta" --user-data-dir="$RUNNER_TEMP/sorta-profile" &
+          pid=$!
+          sleep 15
+          kill -0 "$pid"
+          kill "$pid"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac
+          path: |
+            apps/desktop/release/Sorta-${{ needs.version.outputs.version }}-mac-x64.dmg
+            apps/desktop/release/Sorta-${{ needs.version.outputs.version }}-mac-arm64.dmg
+          if-no-files-found: error
+
   android:
     needs: version
     runs-on: ubuntu-latest
@@ -143,7 +185,7 @@ jobs:
 
   publish:
     if: github.ref_type == 'tag'
-    needs: [version, linux, windows, android]
+    needs: [version, linux, windows, mac, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -163,6 +205,8 @@ jobs:
           - **Windows 10/11:** \`Sorta-Setup-$VERSION-x64.exe\`
           - **Ubuntu, Debian and Linux Mint:** \`Sorta-$VERSION-amd64.deb\`
           - **Other Linux:** \`Sorta-$VERSION-x86_64.AppImage\`
+          - **Mac with Apple silicon (M1 or newer):** \`Sorta-$VERSION-mac-arm64.dmg\`
+          - **Mac with Intel:** \`Sorta-$VERSION-mac-x64.dmg\`
           - **Android 11 or newer:** \`Sorta-$VERSION-android.apk\`
 
           How to install each one: [website](https://habaodunggithub.github.io/sorta/#download).

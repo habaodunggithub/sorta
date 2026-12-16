@@ -23,6 +23,7 @@ showTheme();
 
 const platforms = {
   windows: { name: 'Windows' },
+  mac: { name: 'macOS' },
   linux: { name: 'Linux' },
   android: { name: 'Android' },
 };
@@ -57,11 +58,21 @@ if (platforms[yours]) {
   tag.className = 'yours';
   tag.textContent = 'Your device';
   card.prepend(tag);
-} else if (yours === 'mac' || yours === 'ios') {
+} else if (yours === 'ios') {
   heroLabel.textContent = 'See downloads';
-  heroNote.textContent = `Sorta is not available for ${
-    yours === 'mac' ? 'macOS' : 'iPhone and iPad'
-  } yet. Windows, Linux and Android are ready.`;
+  heroNote.textContent =
+    'Sorta is not available for iPhone and iPad yet. Windows, macOS, Linux and Android are ready.';
+}
+
+/**
+ * Only Chromium browsers say whether a Mac has an Intel chip; Safari and Firefox
+ * say "Intel" on every Mac. Apple silicon is assumed unless the browser knows
+ * better: every Mac made since 2020 has moved to it.
+ */
+let intelMac = false;
+async function detectMacChip() {
+  const hints = await navigator.userAgentData?.getHighEntropyValues?.(['architecture']);
+  intelMac = hints?.architecture === 'x86';
 }
 
 async function showLatestRelease() {
@@ -73,8 +84,10 @@ async function showLatestRelease() {
   // names the end of its file in data-asset; the line after it shows the file,
   // under a label for whom it is meant when there are two. The main button at the top takes the first file, but
   // on Linux the .deb only when the browser says Ubuntu, Debian or Mint (Firefox
-  // there does): the AppImage runs everywhere else.
+  // there does): the AppImage runs everywhere else. On a Mac, the Intel file only
+  // when the browser says so.
   const debian = /Ubuntu|Debian|Mint/i.test(navigator.userAgent);
+  if (yours === 'mac') await detectMacChip().catch(() => {});
   for (const card of document.querySelectorAll('.dl')) {
     card.querySelectorAll('.dl-btn').forEach((button, index) => {
       const asset = (release.assets ?? []).find((a) => a.name.endsWith(button.dataset.asset));
@@ -84,7 +97,11 @@ async function showLatestRelease() {
       const file = line.matches('[data-file]') ? line : line.querySelector('[data-file]');
       file.textContent = `${asset.name} · ${formatSize(asset.size)}`;
       const main =
-        card.dataset.platform === 'linux' ? asset.name.endsWith('.deb') === debian : index === 0;
+        card.dataset.platform === 'linux'
+          ? asset.name.endsWith('.deb') === debian
+          : card.dataset.platform === 'mac'
+            ? asset.name.endsWith('-x64.dmg') === intelMac
+            : index === 0;
       if (main && card.dataset.platform === yours) heroLink.href = asset.url;
     });
   }
@@ -99,9 +116,9 @@ async function showLatestRelease() {
   if (platforms[yours]) {
     const others = Object.keys(platforms)
       .filter((key) => key !== yours)
-      .map((key) => platforms[key].name)
-      .join(' and ');
-    heroNote.textContent = `Version ${version} · Free for personal use · Also for ${others}`;
+      .map((key) => platforms[key].name);
+    const list = `${others.slice(0, -1).join(', ')} and ${others.at(-1)}`;
+    heroNote.textContent = `Version ${version} · Free for personal use · Also for ${list}`;
   }
 }
 

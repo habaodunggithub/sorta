@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/habaodunggithub/sorta/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/badge/download-latest%20release-4f7a52"></a>
-  <img alt="Windows, Linux and Android" src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20Android-6c8f73">
+  <img alt="Windows, macOS, Linux and Android" src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android-6c8f73">
   <a href="LICENSE"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-8a9a5b"></a>
   <img alt="Works offline" src="https://img.shields.io/badge/works-offline-3d6b5a">
   <a href="https://github.com/habaodunggithub/sorta/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/habaodunggithub/sorta?style=flat&label=stars&color=4f7a52"></a>
@@ -79,14 +79,16 @@
 
 Get the file for your device from the **[website](https://habaodunggithub.github.io/sorta/#download)**, or from the **[latest release](https://github.com/habaodunggithub/sorta/releases/latest)** under **Assets**.
 
-| Platform       | Requires                                     | File                              |
-| -------------- | -------------------------------------------- | --------------------------------- |
-| 🪟 **Windows** | Windows 10 or 11, 64-bit                     | `Sorta-Setup-<version>-x64.exe`   |
-| 🐧 **Linux**   | Ubuntu, Debian or Linux Mint, 64-bit (amd64) | `Sorta-<version>-amd64.deb`       |
-| 🐧 **Linux**   | Any other 64-bit (x86_64) distribution       | `Sorta-<version>-x86_64.AppImage` |
-| 🤖 **Android** | Android 11 or newer                          | `Sorta-<version>-android.apk`     |
+| Platform       | Requires                                       | File                              |
+| -------------- | ---------------------------------------------- | --------------------------------- |
+| 🪟 **Windows** | Windows 10 or 11, 64-bit                       | `Sorta-Setup-<version>-x64.exe`   |
+| 🍎 **macOS**   | macOS 12 or newer, Apple silicon (M1 or newer) | `Sorta-<version>-mac-arm64.dmg`   |
+| 🍎 **macOS**   | macOS 12 or newer, Intel                       | `Sorta-<version>-mac-x64.dmg`     |
+| 🐧 **Linux**   | Ubuntu, Debian or Linux Mint, 64-bit (amd64)   | `Sorta-<version>-amd64.deb`       |
+| 🐧 **Linux**   | Any other 64-bit (x86_64) distribution         | `Sorta-<version>-x86_64.AppImage` |
+| 🤖 **Android** | Android 11 or newer                            | `Sorta-<version>-android.apk`     |
 
-macOS and iOS are not available yet.
+Not sure which Mac you have? Open the Apple menu → **About This Mac**: it shows **Chip** (Apple silicon) or **Processor** (Intel). iOS is not available yet.
 
 <details>
 <summary><b>Install on Windows</b></summary>
@@ -96,6 +98,21 @@ macOS and iOS are not available yet.
 3. Follow the installer. It installs Sorta for your user account only and does not need administrator rights. Sorta then appears in the Start menu.
 
 To update, run the installer of the newer version. To uninstall, go to **Settings → Apps → Installed apps → Sorta → Uninstall**.
+
+</details>
+
+<details>
+<summary><b>Install on macOS</b></summary>
+
+1. Open the `.dmg` and drag **Sorta** into **Applications**.
+2. Open Sorta. It is not notarized by Apple yet, so macOS stops it the first time. Open **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**, then confirm.
+3. If macOS says Sorta "is damaged", run this once in Terminal, then open it again:
+
+   ```sh
+   xattr -cr /Applications/Sorta.app
+   ```
+
+To update, drag the newer Sorta into Applications and replace the old one. To uninstall, move Sorta from Applications to the Trash.
 
 </details>
 
@@ -136,7 +153,7 @@ To update, install the newer APK the same way; your decisions in the app are kep
 
 1. **Add a folder.** Use **Choose folder** on the first screen, or **Add folder** later. On Android you can also pick your whole photo library or one album.
 2. **Decide, file by file.** Remove only marks a file; nothing on disk changes yet.
-3. **Review and confirm.** Check the list, then confirm. The marked files go to the Trash, or the Recycle Bin on Windows.
+3. **Review and confirm.** Check the list, then confirm. The marked files go to the Trash (macOS, Linux, Android), or the Recycle Bin on Windows.
 
 On the desktop, the keyboard is the fastest way:
 
@@ -175,6 +192,15 @@ Removing a file from a folder that OneDrive or a similar service syncs also remo
 </details>
 
 <details>
+<summary><b>On macOS</b></summary>
+
+- Apps and libraries kept by another app, such as the Photos library, are left alone: taking a file out of one can break it.
+- Files kept only in iCloud Drive or another cloud service are not opened until you say so, because opening one downloads it. Sorta asks once per folder.
+- Removing a file from a folder that iCloud Drive syncs also removes it from iCloud.
+
+</details>
+
+<details>
 <summary><b>On Android</b></summary>
 
 Sorta asks for permissions only when it needs them:
@@ -198,6 +224,7 @@ pnpm install
 pnpm dev          # start the desktop app with hot reload
 pnpm dist:linux   # apps/desktop/release/Sorta-<version>-x86_64.AppImage and -amd64.deb
 pnpm dist:win     # on Windows: apps/desktop/release/Sorta-Setup-<version>-x64.exe
+pnpm dist:mac     # on a Mac: apps/desktop/release/Sorta-<version>-mac-x64.dmg and -mac-arm64.dmg
 ```
 
 The Android app also needs JDK 17 and the Android SDK (`ANDROID_HOME`, or `sdk.dir` in `apps/mobile/android/local.properties`):
@@ -217,7 +244,7 @@ adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
    git push origin v0.2.0
    ```
 
-GitHub Actions then builds the four files (`.exe`, `.deb`, AppImage and APK) and publishes them as a release. The Android app is signed with the key in the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` repository secrets; every update must use the same key.
+GitHub Actions then builds the six files (`.exe`, two `.dmg`, `.deb`, AppImage and APK) and publishes them as a release. The Android app is signed with the key in the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` repository secrets; every update must use the same key.
 
 </details>
 
