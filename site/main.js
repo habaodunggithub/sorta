@@ -50,14 +50,52 @@ const heroLink = document.getElementById('hero-download');
 const heroLabel = document.getElementById('hero-download-label');
 const heroNote = document.getElementById('hero-note');
 
+// Downloads: one system at a time, the visitor's own first. Without this
+// script the tabs stay hidden and every system is shown.
+const tabList = document.querySelector('.dl-tabs');
+const tabs = [...tabList.querySelectorAll('[role="tab"]')];
+const panels = tabs.map((tab) => document.getElementById(tab.getAttribute('aria-controls')));
+
+function selectTab(chosen, focus = false) {
+  tabs.forEach((tab, i) => {
+    const selected = tab === chosen;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    panels[i].hidden = !selected;
+  });
+  if (focus) chosen.focus();
+}
+
+tabList.addEventListener('click', (event) => {
+  const tab = event.target.closest('[role="tab"]');
+  if (tab) selectTab(tab);
+});
+tabList.addEventListener('keydown', (event) => {
+  const at = tabs.indexOf(document.activeElement);
+  if (at < 0) return;
+  const next = {
+    ArrowRight: (at + 1) % tabs.length,
+    ArrowLeft: (at - 1 + tabs.length) % tabs.length,
+    Home: 0,
+    End: tabs.length - 1,
+  }[event.key];
+  if (next === undefined) return;
+  event.preventDefault();
+  selectTab(tabs[next], true);
+});
+for (const panel of panels) {
+  panel.setAttribute('role', 'tabpanel');
+  panel.tabIndex = 0;
+}
+tabList.hidden = false;
+selectTab(tabs.find((tab) => tab.dataset.platform === yours) ?? tabs[0]);
+
 if (platforms[yours]) {
   heroLabel.textContent = `Download for ${platforms[yours].name}`;
-  const card = document.querySelector(`.dl[data-platform="${yours}"]`);
-  card.classList.add('is-yours');
   const tag = document.createElement('span');
   tag.className = 'yours';
   tag.textContent = 'Your device';
-  card.prepend(tag);
+  document.querySelector(`.dl[data-platform="${yours}"] .dl-title`).append(tag);
 } else if (yours === 'ios') {
   heroLabel.textContent = 'See downloads';
   heroNote.textContent =
