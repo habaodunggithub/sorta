@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/habaodunggithub/sorta/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/badge/download-latest%20release-4f7a52"></a>
-  <img alt="Windows, macOS, Linux and Android" src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android-6c8f73">
+  <img alt="Windows, macOS, Linux, Android and iOS" src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20iOS-6c8f73">
   <a href="LICENSE"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-8a9a5b"></a>
   <img alt="Works offline" src="https://img.shields.io/badge/works-offline-3d6b5a">
   <a href="https://github.com/habaodunggithub/sorta/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/habaodunggithub/sorta?style=flat&label=stars&color=4f7a52"></a>
@@ -87,8 +87,9 @@ Get the file for your device from the **[website](https://habaodunggithub.github
 | 🐧 **Linux**   | Ubuntu, Debian or Linux Mint, 64-bit (amd64)   | `Sorta-<version>-amd64.deb`       |
 | 🐧 **Linux**   | Any other 64-bit (x86_64) distribution         | `Sorta-<version>-x86_64.AppImage` |
 | 🤖 **Android** | Android 11 or newer                            | `Sorta-<version>-android.apk`     |
+| 📱 **iOS**     | iPhone or iPad, iOS 16 or newer                | `Sorta-<version>-ios.ipa`         |
 
-Not sure which Mac you have? Open the Apple menu → **About This Mac**: it shows **Chip** (Apple silicon) or **Processor** (Intel). iOS is not available yet.
+Not sure which Mac you have? Open the Apple menu → **About This Mac**: it shows **Chip** (Apple silicon) or **Processor** (Intel). Sorta is not in the App Store or Google Play yet.
 
 <details>
 <summary><b>Install on Windows</b></summary>
@@ -135,6 +136,21 @@ chmod +x Sorta-*-x86_64.AppImage
 ```
 
 If the AppImage does not start on Ubuntu 22.04 or newer, install FUSE 2 first (`sudo apt install libfuse2`, or `libfuse2t64` on Ubuntu 24.04). To update it, download the new AppImage and delete the old one.
+
+</details>
+
+<details>
+<summary><b>Install on iPhone or iPad</b></summary>
+
+Sorta is not in the App Store yet. You install it from a computer and sign it with your own Apple ID, free, the way developers try their apps.
+
+1. On your computer, install a sideloading tool such as [iloader](https://github.com/nab138/iloader) (Windows, macOS, Linux), AltStore or Sideloadly.
+2. Connect the iPhone or iPad with a cable, unlock it and choose **Trust**.
+3. In the tool, sign in with an Apple ID (a second one is safer, since the tool handles its password), pick your device and install `Sorta-<version>-ios.ipa` (in iloader: **Import IPA**).
+4. On the device, turn on **Settings → Privacy & Security → Developer Mode** and restart it.
+5. Open **Settings → General → VPN & Device Management**, choose your Apple ID and **Trust** it.
+
+With a free Apple ID the app runs for 7 days; install it again to renew. Your decisions are kept.
 
 </details>
 
@@ -201,6 +217,15 @@ Removing a file from a folder that OneDrive or a similar service syncs also remo
 </details>
 
 <details>
+<summary><b>On iPhone and iPad</b></summary>
+
+- Photos and videos go through iOS's own confirmation and stay in **Recently Deleted** for 30 days.
+- A file in a folder from Files is moved only to the Trash of that location; where there is none, it stays where it is.
+- Files kept only in iCloud are left out of a folder from Files: opening one would download it.
+
+</details>
+
+<details>
 <summary><b>On Android</b></summary>
 
 Sorta asks for permissions only when it needs them:
@@ -234,17 +259,25 @@ pnpm build:android   # apps/mobile/android/app/build/outputs/apk/debug/app-debug
 adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
+The iOS app needs a Mac with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen):
+
+```sh
+pnpm --filter @sorta/mobile build   # the interface, into apps/mobile/dist/web
+cd apps/mobile/ios && xcodegen        # makes Sorta.xcodeproj from project.yml
+open Sorta.xcodeproj                  # choose your team under Signing, then Run
+```
+
 ### Make a release
 
 1. Set the same new version in `package.json`, `apps/desktop/package.json`, `apps/mobile/package.json`, `packages/core/package.json` and `packages/ui/package.json`.
 2. Commit, then tag that commit on `main` and push the tag:
 
    ```sh
-   git tag v0.2.0
-   git push origin v0.2.0
+   git tag v0.3.0
+   git push origin v0.3.0
    ```
 
-GitHub Actions then builds the six files (`.exe`, two `.dmg`, `.deb`, AppImage and APK) and publishes them as a release. The Android app is signed with the key in the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` repository secrets; every update must use the same key.
+GitHub Actions then builds the seven files (`.exe`, two `.dmg`, `.deb`, AppImage, APK and IPA) and publishes them as a release. The Android app is signed with the key in the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` repository secrets; every update must use the same key.
 
 </details>
 
