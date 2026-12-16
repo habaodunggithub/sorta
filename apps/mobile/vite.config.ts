@@ -3,7 +3,8 @@ import { pdfAssets } from '@sorta/ui/pdf-assets';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-// The Gradle build packs dist/web into the app's assets.
+// The Gradle build packs dist/web into the Android app's assets; the Xcode
+// project copies it into the iOS app as "web".
 export default defineConfig({
   base: './',
   plugins: [
@@ -12,6 +13,7 @@ export default defineConfig({
     licenses({
       notes: [
         'AndroidX (androidx.activity, androidx.core, androidx.webkit) and the Kotlin standard library: Apache License 2.0, the same text as PDF.js below.',
+        'The iOS app uses only Apple frameworks that ship with iOS.',
       ],
     }),
   ],
@@ -29,7 +31,8 @@ export default defineConfig({
   build: {
     outDir: 'dist/web',
     emptyOutDir: true,
-    target: 'chrome111',
+    // Android's web view, and Safari's engine on iOS 16.
+    target: ['chrome111', 'safari16'],
     // Read from the APK, not downloaded: one large file is fine.
     chunkSizeWarningLimit: 2000,
   },
