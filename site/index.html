@@ -6,7 +6,7 @@
     <title>Sorta: keep what matters</title>
     <meta
       name="description"
-      content="Sorta clears out photos, videos and files one card at a time. Swipe to keep or remove, find similar photos, and confirm before anything moves to the Trash. Free for personal use on Windows, macOS, Linux and Android."
+      content="Sorta clears out photos, videos and files one card at a time. Swipe to keep or remove, find similar photos, and confirm before anything moves to the Trash. Free for personal use on Windows, macOS, Linux, Android, iPhone and iPad."
     />
     <meta name="theme-color" content="#dce9de" />
     <link rel="canonical" href="https://habaodunggithub.github.io/sorta/" />
@@ -140,6 +140,10 @@
           />
           <path d="M12 7.6c0-2 1.1-3.5 3-3.9" />
         </symbol>
+        <symbol id="i-phone" viewBox="0 0 24 24">
+          <rect x="6.5" y="2.5" width="11" height="19" rx="2.6" />
+          <path d="M10.5 5.2h3" />
+        </symbol>
         <symbol id="i-android" viewBox="0 0 24 24">
           <path d="M5.5 16.5v-4a6.5 6.5 0 0 1 13 0v4z" />
           <path d="M8 7.5L6.5 5M16 7.5L17.5 5" />
@@ -199,7 +203,7 @@
             <a class="btn btn-glass btn-lg" href="#how">See how it works</a>
           </div>
           <p class="hero-note" id="hero-note">
-            Free for personal use · Windows, macOS, Linux and Android
+            Free for personal use · Windows, macOS, Linux, Android and iOS
           </p>
           <ul class="chips" aria-label="At a glance">
             <li>
@@ -599,6 +603,16 @@
           >
             <svg class="i" aria-hidden="true"><use href="#i-android" /></svg>Android
           </button>
+          <button
+            class="dl-tab"
+            type="button"
+            role="tab"
+            id="tab-ios"
+            aria-controls="dl-ios"
+            data-platform="ios"
+          >
+            <svg class="i" aria-hidden="true"><use href="#i-phone" /></svg>iOS
+          </button>
         </div>
         <div class="downloads">
           <article
@@ -778,9 +792,51 @@
               <p>To update, install the newer APK the same way. Your decisions are kept.</p>
             </div>
           </article>
+          <article class="dl glass" id="dl-ios" data-platform="ios" aria-labelledby="tab-ios">
+            <div class="dl-main">
+              <div class="dl-title">
+                <svg class="i dl-logo" aria-hidden="true"><use href="#i-phone" /></svg>
+                <h3>iPhone and iPad</h3>
+              </div>
+              <p class="req">iOS 16 or newer · installed from a computer</p>
+              <a
+                class="btn btn-keep dl-btn"
+                data-asset="-ios.ipa"
+                href="https://github.com/habaodunggithub/sorta/releases/latest"
+              >
+                <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download IPA
+              </a>
+              <p class="file" data-file>Sorta-&lt;version&gt;-ios.ipa</p>
+            </div>
+            <div class="dl-steps">
+              <h4>How to install</h4>
+              <p>
+                Sorta is not in the App Store yet. You sign it with your own Apple ID, free, the way
+                developers try their apps.
+              </p>
+              <ol>
+                <li>
+                  On your computer, install a sideloading tool such as
+                  <a href="https://github.com/nab138/iloader">iloader</a> (Windows, macOS, Linux),
+                  AltStore or Sideloadly.
+                </li>
+                <li>Connect the iPhone or iPad with a cable, unlock it and choose <b>Trust</b>.</li>
+                <li>
+                  In the tool, sign in with an Apple ID (a second one is safer), pick your device
+                  and install the .ipa (in iloader: <b>Import IPA</b>).
+                </li>
+                <li>
+                  On the device, turn on <b>Settings → Privacy &amp; Security → Developer Mode</b>,
+                  then trust your Apple ID in
+                  <b>Settings → General → VPN &amp; Device Management</b>.
+                </li>
+              </ol>
+              <p>With a free Apple ID the app runs for 7 days; install it again to renew it.</p>
+            </div>
+          </article>
         </div>
         <p class="aside">
-          iPhone and iPad are not available yet.
+          Not in the App Store or Google Play yet.
           <a href="https://github.com/habaodunggithub/sorta/releases">All releases</a>
         </p>
       </section>
@@ -838,8 +894,9 @@
             <summary>Why does my browser, Windows or macOS warn about the download?</summary>
             <p>
               The Windows installer is not signed with a paid certificate yet, the Mac app is not
-              notarized by Apple yet, and the Android app is installed outside Google Play. These
-              warnings are expected; the steps under each download show how to continue.
+              notarized by Apple yet, and the Android and iOS apps are installed outside Google Play
+              and the App Store. These warnings are expected; the steps under each download show how
+              to continue.
             </p>
           </details>
         </div>

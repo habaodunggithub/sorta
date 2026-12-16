@@ -890,7 +890,7 @@ details[open] > summary::after {
    stay hidden and every panel is shown, one under another. */
 .dl-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
   margin-bottom: 16px;
   padding: 6px;
@@ -1389,7 +1389,7 @@ details[open] > summary::after {
     padding: 20px;
   }
 
-  /* Four tabs fit a narrow phone by their names alone. */
+  /* Five tabs fit a narrow phone by their names alone. */
   .dl-tabs {
     gap: 2px;
     padding: 4px;
@@ -1397,8 +1397,8 @@ details[open] > summary::after {
 
   .dl-tab {
     min-height: 42px;
-    padding: 0 6px;
-    font-size: 0.9rem;
+    padding: 0 4px;
+    font-size: 0.82rem;
   }
 
   .dl-tab .i {

@@ -97,9 +97,14 @@ if (platforms[yours]) {
   tag.textContent = 'Your device';
   document.querySelector(`.dl[data-platform="${yours}"] .dl-title`).append(tag);
 } else if (yours === 'ios') {
-  heroLabel.textContent = 'See downloads';
+  // An .ipa is installed from a computer, so the button shows how.
+  heroLabel.textContent = 'How to install on iPhone';
   heroNote.textContent =
-    'Sorta is not available for iPhone and iPad yet. Windows, macOS, Linux and Android are ready.';
+    'On iPhone and iPad, Sorta is installed from a computer with your Apple ID.';
+  const tag = document.createElement('span');
+  tag.className = 'yours';
+  tag.textContent = 'Your device';
+  document.querySelector('.dl[data-platform="ios"] .dl-title').append(tag);
 }
 
 /**
@@ -140,7 +145,8 @@ async function showLatestRelease() {
           : card.dataset.platform === 'mac'
             ? asset.name.endsWith('-x64.dmg') === intelMac
             : index === 0;
-      if (main && card.dataset.platform === yours) heroLink.href = asset.url;
+      // On an iPhone the button shows how to install instead: an .ipa needs a computer.
+      if (main && card.dataset.platform === yours && yours !== 'ios') heroLink.href = asset.url;
     });
   }
 
