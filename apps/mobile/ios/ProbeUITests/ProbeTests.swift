@@ -64,28 +64,35 @@ final class ProbeTests: XCTestCase {
         sleep(1)
         shot("add")
         tap("All photos")
-        app.tap() // lets the interruption monitor answer a permission alert
+        // iOS asks for photo access the first time.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for alerts in [springboard.alerts, app.alerts] {
+            let allow = alerts.buttons["Allow Full Access"]
+            if allow.waitForExistence(timeout: 5) {
+                allow.tap()
+                break
+            }
+        }
         sleep(8)
         shot("swipe")
 
+        // Keep files until the video is on top, play it, then mark it for removal.
         let web = app.webViews.firstMatch
-        // Play the video when it is on top (the newest file comes first).
         let video = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] '.mp4' OR label CONTAINS[c] '.mov'")).firstMatch
-        if video.exists {
-            shot("video-card")
-            if tap("Play video", timeout: 5) {
-                sleep(4)
-                shot("video-playing")
-                tap("Pause video", timeout: 5)
-                sleep(1)
-            }
+        for _ in 0 ..< 16 where !video.exists {
+            web.swipeRight()
+            sleep(1)
+        }
+        shot("video-card")
+        if tap("Play video", timeout: 5) {
+            sleep(4)
+            shot("video-playing")
+            tap("Pause video", timeout: 5)
+            sleep(1)
         }
         web.swipeLeft()
         sleep(2)
         shot("after-remove")
-        web.swipeRight()
-        sleep(2)
-        shot("after-keep")
 
         // Keep the rest, to the end of the session.
         let review = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Review decisions'")).firstMatch
@@ -106,7 +113,6 @@ final class ProbeTests: XCTestCase {
             sleep(3)
             shot("system-dialog")
             // iOS asks itself before anything goes to Recently Deleted.
-            let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
             for alerts in [app.alerts, springboard.alerts] where alerts.buttons["Delete"].exists {
                 alerts.buttons["Delete"].tap()
                 break
