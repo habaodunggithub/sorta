@@ -85,7 +85,7 @@ final class ProbeTests: XCTestCase {
         }
         shot("video-card")
         if tap("Play video", timeout: 5) {
-            sleep(4)
+            sleep(8)
             shot("video-playing")
             tap("Pause video", timeout: 5)
             sleep(1)

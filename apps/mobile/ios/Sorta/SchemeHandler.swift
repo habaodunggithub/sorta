@@ -48,6 +48,21 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
     private var stopped = Set<ObjectIdentifier>()
     /** One video is copied out of the library at a time. */
     private let videoLock = NSLock()
+    /**
+     * Videos checked a moment ago. A player reads a video in many small parts,
+     * and asking the library again for each one made playback stall.
+     */
+    private var checkedVideos: [String: (url: URL, type: String, until: Date)] = [:]
+    private let checkedLock = NSLock()
+    private static let checkedFor: TimeInterval = 60
+
+    private func checkedVideo(_ id: String) -> (url: URL, type: String)? {
+        checkedLock.lock()
+        defer { checkedLock.unlock() }
+        guard let hit = checkedVideos[id], hit.until > Date() else { return nil }
+        checkedVideos[id] = (hit.url, hit.type, Date().addingTimeInterval(Self.checkedFor))
+        return (hit.url, hit.type)
+    }
 
     init(registry: Registry) {
         self.registry = registry
@@ -132,6 +147,7 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
     }
 
     private func file(_ task: WKURLSchemeTask, id: String, range: String?) {
+        if let video = checkedVideo(id) { return stream(task, url: video.url, type: video.type, range: range) }
         guard let entry = unchanged(id) else {
             NSLog("Sorta file %@: unknown or changed", id)
             return fail(task)
@@ -145,7 +161,11 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
             guard let asset = entry.asset else { return fail(task) }
             if asset.mediaType == .video {
                 guard let url = videoFile(of: entry, asset: asset) else { return fail(task) }
-                stream(task, url: url, type: TYPES[url.pathExtension.lowercased()] ?? "video/mp4", range: range)
+                let type = TYPES[url.pathExtension.lowercased()] ?? "video/mp4"
+                checkedLock.lock()
+                checkedVideos[id] = (url, type, Date().addingTimeInterval(Self.checkedFor))
+                checkedLock.unlock()
+                stream(task, url: url, type: type, range: range)
             } else {
                 picture(task, entry: entry, side: FULL_SIDE)
             }
@@ -205,7 +225,6 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
             NSLog("Sorta file %@ cannot be read", url.path)
             return fail(task)
         }
-        NSLog("Sorta file %@ (%lld bytes), range %@", url.lastPathComponent, size, range ?? "none")
         var start: Int64 = 0
         var end: Int64 = max(size - 1, 0)
         var status = 200
