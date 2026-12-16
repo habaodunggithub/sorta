@@ -32,7 +32,13 @@ const isLibrary = (source: SourceRecord) => source.kind === 'media' && source.pa
 
 const PRIMARY = 'external_primary';
 
-const displayPath = (source: SourceRecord): string => {
+export type PhoneSystem = 'android' | 'ios';
+
+const displayPath = (source: SourceRecord, system: PhoneSystem): string => {
+  if (system === 'ios') {
+    if (isLibrary(source)) return 'All photos and videos on this iPhone';
+    return source.kind === 'media' ? `Albums/${source.name}` : `Files/${source.name}`;
+  }
   if (isLibrary(source)) return 'All photos, videos and audio on this phone';
   const storage = source.volume === PRIMARY ? 'Internal storage' : 'SD card';
   return `${storage}/${source.path}`;
@@ -118,11 +124,18 @@ export interface MobileOptions {
   /** Text of a DOCX file. */
   docxText: (data: ArrayBuffer) => Promise<string>;
   newId?: () => string;
+  /** Absent: Android. */
+  system?: PhoneSystem;
 }
 
 /** The interface's view of the phone: what the desktop app's main process does. */
 export function createMobileApi(options: MobileOptions): SortaApi {
   const { device, origin, docxText, newId = () => crypto.randomUUID() } = options;
+  const system = options.system ?? 'android';
+  const noPhotos =
+    system === 'ios'
+      ? 'Sorta cannot see your photos. Allow access in Settings › Sorta › Photos.'
+      : 'Sorta cannot see your photos. Allow photo access in Android settings.';
   const unavailable = new Set<string>();
   const progress = new Set<(value: ScanProgress) => void>();
   device.onScanProgress((value) => progress.forEach((listener) => listener(value)));
@@ -197,7 +210,7 @@ export function createMobileApi(options: MobileOptions): SortaApi {
     const folders: Folder[] = store.sources().map((source) => ({
       id: source.id,
       name: source.name,
-      path: displayPath(source),
+      path: displayPath(source, system),
       available: !unavailable.has(source.id),
       subfolders: source.subfolders,
       fixedSubfolders: isLibrary(source),
@@ -246,9 +259,24 @@ export function createMobileApi(options: MobileOptions): SortaApi {
     sources.some(
       (s) => !isLibrary(s) && foldersOverlap(folderKey(s.volume, s.path), folderKey(volume, path)),
     );
+  /**
+   * iOS: a photo can be in several albums, and every album is part of the whole
+   * library, so the library and albums cannot be added together.
+   */
+  const albumOverlaps = (sources: SourceRecord[], library: boolean) =>
+    system === 'ios' &&
+    sources.some((s) => s.kind === 'media' && (library ? !isLibrary(s) : isLibrary(s)));
   const OVERLAP: AddFolderResult = {
     status: 'rejected',
     reason: 'This folder overlaps one you already added.',
+  };
+  const LIBRARY_ADDED: AddFolderResult = {
+    status: 'rejected',
+    reason: 'All your photos are already added, this album included.',
+  };
+  const ALBUMS_ADDED: AddFolderResult = {
+    status: 'rejected',
+    reason: 'Remove the albums you added first: all your photos include them.',
   };
 
   const url = (route: string, id: string) => `${origin}/_sorta/${route}/${encodeURIComponent(id)}`;
@@ -268,17 +296,19 @@ export function createMobileApi(options: MobileOptions): SortaApi {
   }
 
   const phone: DeviceApi = {
+    system,
     async albums(): Promise<Albums> {
       const access = await device.requestAccess();
       const state = await device.state();
       if (access === 'none' && !state.allFiles) {
-        return { problem: 'Sorta cannot see your photos. Allow photo access in Android settings.' };
+        return { problem: noPhotos };
       }
       const sources = (await open()).sources();
-      const albums = (await device.albums()).map(({ volume, path, count }) => ({
+      const albums = (await device.albums()).map(({ volume, path, count, name }) => ({
         id: `${volume}:${path}`,
-        name: path.split('/').at(-1)!,
-        path,
+        name: name ?? path.split('/').at(-1)!,
+        // An iOS album is not a folder: its name is all there is to show.
+        path: name ?? path,
         count,
         added: sources.some((s) => !isLibrary(s) && s.volume === volume && s.path === path),
       }));
@@ -289,21 +319,24 @@ export function createMobileApi(options: MobileOptions): SortaApi {
       const access = await device.requestAccess();
       const state = await device.state();
       if (access === 'none' && !state.allFiles) {
-        return {
-          status: 'rejected',
-          reason: 'Sorta cannot see your photos. Allow photo access in Android settings.',
-        };
+        return { status: 'rejected', reason: noPhotos };
       }
       const sources = (await open()).sources();
       if (albumId === null) {
         if (sources.some(isLibrary)) return OVERLAP;
+        if (albumOverlaps(sources, true)) return ALBUMS_ADDED;
         return add({ id: newId(), kind: 'media', volume: '', path: '', name: LIBRARY_NAME });
       }
       const at = albumId.indexOf(':');
       const volume = albumId.slice(0, at);
       const path = albumId.slice(at + 1);
       if (overlaps(sources, volume, path)) return OVERLAP;
-      const name = path.split('/').at(-1)!;
+      if (albumOverlaps(sources, false)) return LIBRARY_ADDED;
+      const named =
+        system === 'ios'
+          ? (await device.albums()).find((a) => a.volume === volume && a.path === path)?.name
+          : undefined;
+      const name = named ?? path.split('/').at(-1)!;
       return add({ id: newId(), kind: 'media', volume, path, name });
     },
 

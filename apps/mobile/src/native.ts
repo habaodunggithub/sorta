@@ -6,11 +6,13 @@
 export interface Port {
   postMessage(message: string): void;
   onmessage: ((event: { data: string }) => void) | null;
+  /** Set by the iOS app; Android's port has none. */
+  system?: 'ios';
 }
 
 declare global {
   interface Window {
-    /** Provided by Android, to this app's own page only. */
+    /** Provided by the Android or iOS app, to this app's own page only. */
     SortaNative?: Port;
   }
 }

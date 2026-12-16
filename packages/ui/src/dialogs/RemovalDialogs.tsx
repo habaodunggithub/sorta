@@ -3,7 +3,7 @@ import type { Blocker, RemovalResult } from '../api';
 import { Primary, Secondary } from '../components/Buttons';
 import { Modal } from '../components/Modal';
 import { percent, ProgressBar } from '../components/ProgressBar';
-import { plural } from '../lib/labels';
+import { phoneWords, plural } from '../lib/labels';
 
 interface ConfirmProps {
   count: number;
@@ -28,7 +28,7 @@ export function ConfirmDialog({ count, folders, bytes, ...props }: ConfirmProps)
           {plural(count, noun)} ({formatSize(bytes)})
         </b>{' '}
         will be moved to your system Trash. You can restore successful items from there.
-        {window.sorta.device && ' Android empties them from the Trash after 30 days.'}
+        {window.sorta.device && phoneWords(window.sorta.device).trashNote}
       </p>
       {folders > 0 && (
         <div className="warn">

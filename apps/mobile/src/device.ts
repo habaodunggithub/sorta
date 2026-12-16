@@ -66,13 +66,15 @@ export interface PickedContainer {
   note?: string;
 }
 
-/** The Android side; see Bridge.kt. */
-export function androidDevice(native: Native) {
+/** The phone's side: Bridge.kt on Android, Bridge.swift on iOS. */
+export function nativeDevice(native: Native) {
   return {
     state: () => native.call<DeviceState>('state'),
     requestAccess: () => native.call<DeviceState['media']>('requestAccess'),
     requestAllFiles: () => native.call<DeviceState>('requestAllFiles'),
-    albums: () => native.call<{ volume: string; path: string; count: number }[]>('albums'),
+    /** iOS names its albums; Android's are folders, named by their path. */
+    albums: () =>
+      native.call<{ volume: string; path: string; count: number; name?: string }[]>('albums'),
     pickFolder: () => native.call<PickedFolder | null>('pickFolder'),
     releaseFolder: (treeUri: string) => native.call<null>('releaseFolder', { treeUri }),
     /** Drops what the native side knows about a source's files. */
@@ -106,4 +108,4 @@ export function androidDevice(native: Native) {
   };
 }
 
-export type Device = ReturnType<typeof androidDevice>;
+export type Device = ReturnType<typeof nativeDevice>;

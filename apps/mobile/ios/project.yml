@@ -1,0 +1,55 @@
+# The Xcode project is made from this file by XcodeGen (`xcodegen` in this
+# folder), on a Mac only. The interface comes from ../dist/web (`vite build`).
+name: Sorta
+options:
+  bundleIdPrefix: app.sorta
+  deploymentTarget:
+    iOS: '16.0'
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    MARKETING_VERSION: '0.0.0'
+    CURRENT_PROJECT_VERSION: '1'
+targets:
+  Sorta:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sorta
+      # Copied as a folder named "web", served from sorta://app/.
+      - path: ../dist/web
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.sorta.mobile
+        PRODUCT_NAME: Sorta
+        TARGETED_DEVICE_FAMILY: '1,2'
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: Sorta/Info.plist
+      properties:
+        CFBundleDisplayName: Sorta
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: ''
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+        UIViewControllerBasedStatusBarAppearance: true
+        UIFileSharingEnabled: false
+        ITSAppUsesNonExemptEncryption: false
+        NSPhotoLibraryUsageDescription: Sorta shows your photos and videos so you can keep or remove them. Nothing leaves this iPhone, and nothing is removed until you confirm.
+schemes:
+  Sorta:
+    build:
+      targets:
+        Sorta: all

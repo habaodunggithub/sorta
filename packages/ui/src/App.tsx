@@ -41,7 +41,7 @@ import { useFileDrop } from './hooks/useFileDrop';
 import { useFitMedia } from './hooks/useFitMedia';
 import { useLibrary } from './hooks/useLibrary';
 import { useSimilarGroups } from './hooks/useSimilarGroups';
-import { isContainer } from './lib/labels';
+import { isContainer, phoneWords } from './lib/labels';
 import { JobScreen } from './screens/JobScreen';
 import { ReviewScreen } from './screens/ReviewScreen';
 import { SimilarScreen } from './screens/SimilarScreen';
@@ -238,7 +238,7 @@ export function App() {
     if (decision === 'remove' && item.partial) {
       return notify(
         device
-          ? 'Android cannot move a folder to Trash. Unpack it instead.'
+          ? phoneWords(device).folderTrash
           : 'This folder holds hidden files or links. Unpack it instead.',
       );
     }
